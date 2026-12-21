@@ -39,6 +39,13 @@ export const socialLinks = [
     glowColor: "rgba(255, 255, 255, 0.14)",
   },
   {
+    label: "LinkedIn",
+    href: "https://www.linkedin.com/in/muhammad-awais-mustafa-224956319/",
+    icon: "linkedin",
+    color: "#0a66c2",
+    glowColor: "rgba(10, 102, 194, 0.18)",
+  },
+  {
     label: "Email",
     href: "mailto:awaismustafavhr@gmail.com",
     icon: "mail",

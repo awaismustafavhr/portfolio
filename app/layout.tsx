@@ -20,7 +20,7 @@ export const metadata: Metadata = {
   title: "Awais Mustafa | Next.js Portfolio",
   description:
     "Industrial-grade personal portfolio built with Next.js, Tailwind CSS, Framer Motion, and glassmorphism aesthetics.",
-  keywords: ["Next.js portfolio", "frontend developer", "UI UX designer", "React", "TypeScript"],
+  keywords: ["Awais Mustafa", "MERN Stack Developer", "Full Stack Developer", "Next.js", "React", "TypeScript"],
   openGraph: {
     title: "Awais Mustafa| Next.js Portfolio",
     description:

@@ -115,7 +115,7 @@ export function AboutSection() {
                       className="aspect-[4/5] w-full object-contain bg-[#0a0a14]"
                       height={1100}
                       priority
-                      src="/images/profile-portrait.jpg"
+                      src="/images/profile-portrait.png"
                       width={880}
                     />
                     <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/48 via-black/[0.04] to-transparent" />

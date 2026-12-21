@@ -137,8 +137,8 @@ export function Footer() {
                     key={s.label}
                     aria-label={s.label}
                     href={s.href}
-                    rel="noreferrer"
-                    target="_blank"
+                    rel={s.label === "Email" ? undefined : "noreferrer"}
+                    target={s.label === "Email" ? undefined : "_blank"}
                     className="group/sc inline-flex h-9 w-9 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.03] text-text-secondary transition-all duration-300 hover:-translate-y-0.5 hover:border-accent-cyan/40 hover:bg-accent-cyan/[0.06] hover:text-accent-cyan hover:shadow-lg hover:shadow-accent-cyan/10 focus-ring"
                   >
                     {s.icon}

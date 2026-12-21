@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import Image from "next/image";
-import { motion } from "framer-motion";
-import { ArrowUpRight, ChevronLeft, ChevronRight } from "lucide-react";
+import { motion, useReducedMotion } from "framer-motion";
+import { ArrowUpRight } from "lucide-react";
 import { SectionHeading } from "./section-heading";
 import { type Project, projects } from "@/data/projects";
 import { cn } from "@/lib/utils";
@@ -14,8 +14,6 @@ type ProjectsSectionProps = {
 
 export function ProjectsSection({ onSelectProject }: ProjectsSectionProps) {
   const carouselRef = useRef<HTMLDivElement | null>(null);
-  const [canScrollPrev, setCanScrollPrev] = useState(false);
-  const [canScrollNext, setCanScrollNext] = useState(true);
 
   // Cursor-position controlled auto-scroll refs (desktop only)
   const reducedMotionRef = useRef(false);
@@ -26,15 +24,13 @@ export function ProjectsSection({ onSelectProject }: ProjectsSectionProps) {
   const manualPauseUntilRef = useRef(0); // epoch ms
   const rafRef = useRef<number | null>(null);
   const lastFrameTimeRef = useRef<number | null>(null);
-  const maxSpeedRef = useRef(58); // subtle premium max speed
-    // Autoplay when not hovered: slow, subtle movement and direction control
-    const autoplaySpeedRef = useRef(12); // px/s when not hovered
-    const autoDirectionRef = useRef(1); // 1 = right, -1 = left
+  const maxSpeedRef = useRef(100); // Tweak cursor-guided slide speed (px/s).
+  const autoplaySpeedRef = useRef(28); // Tweak idle slide speed (px/s).
+  const autoDirectionRef = useRef(1); // 1 = right, -1 = left
 
   const beginManualPause = (ms = 900) => {
     manualPauseUntilRef.current = Date.now() + ms;
     targetVelocityRef.current = 0;
-    currentVelocityRef.current = 0;
   };
 
   const featuredProjects = useMemo(
@@ -42,29 +38,9 @@ export function ProjectsSection({ onSelectProject }: ProjectsSectionProps) {
     [],
   );
 
-  const updateArrowState = useCallback(() => {
-    const track = carouselRef.current;
-    if (!track) return;
-
-    const maxScrollLeft = Math.max(0, track.scrollWidth - track.clientWidth);
-    const left = track.scrollLeft;
-    const tolerance = 2;
-
-    setCanScrollPrev(left > tolerance);
-    setCanScrollNext(left < maxScrollLeft - tolerance);
-  }, []);
-
   useEffect(() => {
     const track = carouselRef.current;
     if (!track) return;
-
-    updateArrowState();
-
-    const handleScroll = () => updateArrowState();
-    const handleResize = () => updateArrowState();
-
-    track.addEventListener("scroll", handleScroll, { passive: true });
-    window.addEventListener("resize", handleResize);
 
     const toVelocityFromClientX = (clientX: number) => {
       const rect = track.getBoundingClientRect();
@@ -83,7 +59,6 @@ export function ProjectsSection({ onSelectProject }: ProjectsSectionProps) {
     const onPointerEnter = (event: PointerEvent) => {
       if (event.pointerType !== "mouse" || reducedMotionRef.current) return;
       cursorInsideRef.current = true;
-      track.style.scrollSnapType = "none";
       targetVelocityRef.current = toVelocityFromClientX(event.clientX);
     };
 
@@ -95,8 +70,6 @@ export function ProjectsSection({ onSelectProject }: ProjectsSectionProps) {
     const onPointerLeave = () => {
       cursorInsideRef.current = false;
       targetVelocityRef.current = 0;
-      currentVelocityRef.current = 0;
-      track.style.scrollSnapType = "x mandatory";
     };
 
     const onPointerDown = () => {
@@ -123,9 +96,6 @@ export function ProjectsSection({ onSelectProject }: ProjectsSectionProps) {
     track.addEventListener("wheel", onWheel, { passive: true });
 
     return () => {
-      track.removeEventListener("scroll", handleScroll);
-      window.removeEventListener("resize", handleResize);
-
       track.removeEventListener("pointerenter", onPointerEnter);
       track.removeEventListener("pointermove", onPointerMove);
       track.removeEventListener("pointerleave", onPointerLeave);
@@ -136,36 +106,8 @@ export function ProjectsSection({ onSelectProject }: ProjectsSectionProps) {
       window.removeEventListener("touchend", onPointerUp as EventListener);
       window.removeEventListener("touchcancel", onPointerUp as EventListener);
       track.removeEventListener("wheel", onWheel as EventListener);
-      track.style.scrollSnapType = "x mandatory";
     };
-  }, [updateArrowState]);
-
-  const scrollByCard = (direction: "prev" | "next") => {
-    const track = carouselRef.current;
-    if (!track) return;
-
-    const firstCard = track.querySelector<HTMLElement>("[data-project-card]");
-    if (!firstCard) return;
-
-    const styles = getComputedStyle(track);
-    // Robustly read gap: try 'gap', then 'column-gap', then fallback to 0
-    const gapValue = styles.getPropertyValue("gap") || styles.getPropertyValue("column-gap") || "0";
-    const gap = Number.parseFloat(gapValue.replace("px", "")) || 0;
-
-    const cardWidth = firstCard.getBoundingClientRect().width;
-    const step = Math.round(cardWidth + gap);
-
-    // Temporarily prioritize manual navigation
-    beginManualPause(1200);
-
-    // Use native smooth scroll where supported
-    track.scrollBy({
-      left: direction === "next" ? step : -step,
-      behavior: "smooth",
-    });
-
-    // After scrolling, arrow states are updated by the scroll listener
-  };
+  }, []);
 
   // Cursor-position controlled auto-scroll loop
   useEffect(() => {
@@ -194,13 +136,20 @@ export function ProjectsSection({ onSelectProject }: ProjectsSectionProps) {
         const maxScrollLeft = Math.max(0, track.scrollWidth - track.clientWidth);
         const canMove = maxScrollLeft > 1;
         const isPaused = Date.now() < manualPauseUntilRef.current;
+        const isDocumentVisible = document.visibilityState === "visible";
 
         // Determine desired velocity:
         // - If reduced motion, paused, dragging, or nothing to move => 0
         // - If cursor inside => use cursor target velocity
         // - Else => gentle autoplay using autoplaySpeedRef and autoDirectionRef
         let desiredVelocity = 0;
-        if (!canMove || isPaused || reducedMotionRef.current || draggingRef.current) {
+        if (
+          !canMove ||
+          isPaused ||
+          reducedMotionRef.current ||
+          draggingRef.current ||
+          !isDocumentVisible
+        ) {
           desiredVelocity = 0;
         } else if (cursorInsideRef.current) {
           desiredVelocity = targetVelocityRef.current;
@@ -276,48 +225,18 @@ export function ProjectsSection({ onSelectProject }: ProjectsSectionProps) {
               Selected Work
             </p>
             <p className="mt-1 text-[12px] text-text-muted">
-              Scroll, swipe, or use arrows to explore case studies.
+              Move across the projects to explore, or swipe to browse on touch screens.
             </p>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              aria-label="Previous project"
-              className={cn(
-                "focus-ring inline-flex h-11 w-11 items-center justify-center rounded-full border transition-all duration-300",
-                canScrollPrev
-                  ? "border-white/[0.18] bg-white/[0.03] text-white hover:-translate-y-0.5 hover:border-accent-cyan/45 hover:bg-white/[0.08]"
-                  : "cursor-not-allowed border-white/[0.08] bg-white/[0.02] text-white/35",
-              )}
-              disabled={!canScrollPrev}
-              onClick={() => scrollByCard("prev")}
-              type="button"
-            >
-              <ChevronLeft className="h-[18px] w-[18px]" />
-            </button>
-            <button
-              aria-label="Next project"
-              className={cn(
-                "focus-ring inline-flex h-11 w-11 items-center justify-center rounded-full border transition-all duration-300",
-                canScrollNext
-                  ? "border-white/[0.18] bg-white/[0.03] text-white hover:-translate-y-0.5 hover:border-accent-cyan/45 hover:bg-white/[0.08]"
-                  : "cursor-not-allowed border-white/[0.08] bg-white/[0.02] text-white/35",
-              )}
-              disabled={!canScrollNext}
-              onClick={() => scrollByCard("next")}
-              type="button"
-            >
-              <ChevronRight className="h-[18px] w-[18px]" />
-            </button>
           </div>
         </div>
 
         <div
-          className="hide-scrollbar mt-8 flex snap-x snap-mandatory gap-5 overflow-x-auto pb-3 sm:gap-6"
+          className="hide-scrollbar mt-8 flex touch-pan-x gap-5 overflow-x-auto overscroll-x-contain py-5 sm:gap-6"
           ref={carouselRef}
-          role="list"
+          role="region"
           aria-label="Featured projects carousel"
-          style={{ scrollSnapType: 'x mandatory', WebkitOverflowScrolling: 'touch', scrollBehavior: 'smooth' }}
+          tabIndex={0}
+          style={{ WebkitOverflowScrolling: "touch", scrollBehavior: "auto" }}
         >
           {featuredProjects.map((project, index) => (
             <ProjectCarouselCard
@@ -342,6 +261,7 @@ function ProjectCarouselCard({
   onOpen: () => void;
   index: number;
 }) {
+  const reduceMotion = useReducedMotion();
   const hasLiveUrl =
     project.liveUrl &&
     project.liveUrl !== "#" &&
@@ -351,14 +271,26 @@ function ProjectCarouselCard({
   return (
     <motion.article
       className={cn(
-        "group/card border-gradient glass-panel relative flex min-h-[420px] flex-none snap-start flex-col overflow-hidden rounded-[24px] border border-white/[0.09] transition-all duration-300 hover:-translate-y-1.5 hover:border-white/[0.18]",
+        "group/card border-gradient glass-panel relative flex min-h-[420px] flex-none flex-col overflow-hidden rounded-[24px] border border-white/[0.09] transition-colors duration-300 hover:border-white/[0.18]",
         "w-[88%] sm:w-[72%] md:w-[56%] lg:w-[calc((100%-3rem)/3.35)] xl:w-[calc((100%-3.4rem)/3.35)]",
       )}
       data-project-card
+      role="group"
+      aria-label={`${index + 1} of featured projects: ${project.title}`}
       initial={{ opacity: 0, y: 26 }}
       transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1], delay: index * 0.08 }}
       viewport={{ once: true, amount: 0.15 }}
       whileInView={{ opacity: 1, y: 0 }}
+      whileHover={
+        reduceMotion
+          ? undefined
+          : {
+              scale: 1.025, // Tweak the focused card's zoom scale.
+              y: -6,
+              zIndex: 1,
+              transition: { duration: 0.22, ease: [0.22, 1, 0.36, 1] },
+            }
+      }
     >
       <div className="pointer-events-none absolute inset-0 rounded-[24px] bg-gradient-to-br from-white/[0.03] via-transparent to-transparent" />
 
