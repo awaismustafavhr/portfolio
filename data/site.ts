@@ -1,3 +1,5 @@
+export const RESUME_FILE = "Awais_Mustafa_Resume.pdf";
+
 export const navLinks = [
   { label: "Home", href: "#home", id: "home" },
   { label: "About", href: "#about", id: "about" },

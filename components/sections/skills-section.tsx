@@ -1,7 +1,24 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
-import { AnimatePresence, motion, useInView } from "framer-motion";
+import {
+  forwardRef,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ForwardedRef,
+  type KeyboardEvent,
+  type PointerEvent,
+} from "react";
+import {
+  AnimatePresence,
+  animate,
+  motion,
+  useInView,
+  useMotionValue,
+  useReducedMotion,
+  useTransform,
+} from "framer-motion";
 import {
   Cloud,
   Code2,
@@ -12,6 +29,7 @@ import {
   Globe,
   Layout,
   Monitor,
+  MonitorSmartphone,
   Network,
   Palette,
   Send,
@@ -22,6 +40,23 @@ import {
   Zap,
   Gauge,
 } from "lucide-react";
+import {
+  SiAngular,
+  SiExpress,
+  SiFigma,
+  SiFlutter,
+  SiGithub,
+  SiHtml5,
+  SiMongodb,
+  SiNextdotjs,
+  SiNodedotjs,
+  SiPostman,
+  SiReact,
+  SiSupabase,
+  SiTailwindcss,
+  SiTypescript,
+} from "react-icons/si";
+import type { IconType } from "react-icons";
 import { SectionHeading } from "./section-heading";
 import {
   type Skill,
@@ -52,18 +87,50 @@ const iconMap: Record<string, React.ReactNode> = {
   Monitor: <Monitor className="h-5 w-5" />,
 };
 
+const brandIconMap: Record<string, IconType> = {
+  "React.js": SiReact,
+  "Next.js": SiNextdotjs,
+  TypeScript: SiTypescript,
+  "Tailwind CSS": SiTailwindcss,
+  Angular: SiAngular,
+  "HTML5 / CSS3": SiHtml5,
+  "Node.js": SiNodedotjs,
+  "Express.js": SiExpress,
+  MongoDB: SiMongodb,
+  Flutter: SiFlutter,
+  "Git & GitHub": SiGithub,
+  Supabase: SiSupabase,
+  Postman: SiPostman,
+  "UI/UX Design": SiFigma,
+};
+
+const LEVELS = [
+  { min: 85, label: "Expert" },
+  { min: 75, label: "Advanced" },
+  { min: 0, label: "Proficient" },
+] as const;
+
+const ease = [0.22, 1, 0.36, 1] as const;
+const tabSpring = { type: "spring", stiffness: 380, damping: 32 } as const;
+
 const categoryIconMap: Record<SkillCategory, React.ReactNode> = {
-  All: <Sparkles className="h-3.5 w-3.5" />,
-  Frontend: <Layout className="h-3.5 w-3.5" />,
-  Backend: <Server className="h-3.5 w-3.5" />,
-  "Tools & DevOps": <GitBranch className="h-3.5 w-3.5" />,
-  Design: <Palette className="h-3.5 w-3.5" />,
+  All: <Sparkles className="h-3 w-3" />,
+  Frontend: <Layout className="h-3 w-3" />,
+  Backend: <Server className="h-3 w-3" />,
+  "Mobile & Tools": <GitBranch className="h-3 w-3" />,
+  Design: <Palette className="h-3 w-3" />,
 };
 
 export function SkillsSection() {
   const [skillCategory, setSkillCategory] = useState<SkillCategory>("All");
-  const skillsRef = useRef<HTMLElement | null>(null);
+  const [columns, setColumns] = useState(1);
+  const [canHover, setCanHover] = useState(false);
+  const [hasRevealed, setHasRevealed] = useState(false);
+  const skillsRef = useRef<HTMLUListElement | null>(null);
+  const tabsScrollRef = useRef<HTMLDivElement | null>(null);
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const skillsInView = useInView(skillsRef, { once: true, amount: 0.15 });
+  const reduceMotion = useReducedMotion();
 
   const filteredSkills = useMemo(
     () =>
@@ -73,13 +140,55 @@ export function SkillsSection() {
     [skillCategory],
   );
 
+  useEffect(() => {
+    const pointerQuery = window.matchMedia("(hover: hover) and (pointer: fine)");
+    const updateLayout = () => {
+      setColumns(window.innerWidth >= 1280 ? 4 : window.innerWidth >= 640 ? 2 : 1);
+      setCanHover(pointerQuery.matches && !reduceMotion);
+    };
+
+    updateLayout();
+    window.addEventListener("resize", updateLayout);
+    pointerQuery.addEventListener("change", updateLayout);
+    return () => {
+      window.removeEventListener("resize", updateLayout);
+      pointerQuery.removeEventListener("change", updateLayout);
+    };
+  }, [reduceMotion]);
+
+  useEffect(() => {
+    if (skillsInView) setHasRevealed(true);
+  }, [skillsInView]);
+
+  useEffect(() => {
+    const activeTab = tabRefs.current[skillCategories.indexOf(skillCategory)];
+    activeTab?.scrollIntoView({
+      behavior: reduceMotion ? "auto" : "smooth",
+      block: "nearest",
+      inline: "nearest",
+    });
+  }, [reduceMotion, skillCategory]);
+
   const getCategoryCount = (category: SkillCategory) => {
     if (category === "All") return skills.length;
     return skills.filter((s) => s.category === category).length;
   };
 
+  const handleTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    let nextIndex = index;
+    if (event.key === "ArrowRight") nextIndex = (index + 1) % skillCategories.length;
+    else if (event.key === "ArrowLeft") nextIndex = (index - 1 + skillCategories.length) % skillCategories.length;
+    else if (event.key === "Home") nextIndex = 0;
+    else if (event.key === "End") nextIndex = skillCategories.length - 1;
+    else return;
+
+    event.preventDefault();
+    setSkillCategory(skillCategories[nextIndex]);
+    tabRefs.current[nextIndex]?.focus();
+  };
+
   return (
-    <section className="section-shell relative py-28 md:py-32" id="skills" ref={skillsRef}>
+    <section className="section-shell relative py-24 md:py-32" id="skills">
       {/* Background elements */}
       <div className="section-grid-bg opacity-25" />
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
@@ -100,66 +209,109 @@ export function SkillsSection() {
           subtitle="Modern web technologies, frameworks, and engineering practices I use to craft high-performance applications with precision."
         />
 
-        {/* Category Filter Tabs */}
-        <div className="mt-16 flex w-full justify-center px-4">
-          <div className="glass-panel inline-flex max-w-full flex-wrap items-center justify-center gap-2 sm:gap-2.5 rounded-[1.25rem] border border-white/[0.08] p-2.5 shadow-lg">
-            {skillCategories.map((category) => {
-              const count = getCategoryCount(category);
-              const isActive = skillCategory === category;
-              const icon = categoryIconMap[category] ?? <Sparkles className="h-4 w-4" />;
-
-              return (
-                <button
-                  key={category}
-                  className={cn(
-                    "group relative inline-flex h-11 items-center justify-center gap-2.5 rounded-xl px-4 sm:px-5 text-[11px] sm:text-[11.5px] font-semibold uppercase tracking-[0.16em] transition-all duration-300 interactive-press focus-ring whitespace-nowrap",
-                    isActive
-                      ? "accent-gradient-animated text-white shadow-md shadow-accent-purple/20"
-                      : "text-text-secondary hover:bg-white/[0.05] hover:text-white",
-                  )}
-                  onClick={() => setSkillCategory(category)}
-                  type="button"
-                >
-                  <span className={cn("transition-transform duration-300", isActive && "scale-110")}>
-                    {icon}
-                  </span>
-                  <span>{category}</span>
-                  <span
-                    className={cn(
-                      "flex h-6 min-w-[24px] items-center justify-center rounded-lg px-2 text-[10px] font-bold transition-all",
-                      isActive
-                        ? "bg-white/20 text-white"
-                        : "bg-white/[0.08] text-text-muted group-hover:bg-white/[0.14] group-hover:text-white",
-                    )}
-                  >
-                    {count}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Skills Grid */}
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={skillCategory}
-            animate={{ opacity: 1, y: 0 }}
-            className="mt-16 grid gap-6 sm:grid-cols-2 lg:grid-cols-3"
-            exit={{ opacity: 0, y: -14 }}
-            initial={{ opacity: 0, y: 18 }}
-            transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+        <motion.div
+          className="mx-auto mt-12 w-full max-w-[1200px]"
+          initial={{ opacity: 0, y: reduceMotion ? 0 : 16 }}
+          transition={{ duration: reduceMotion ? 0.2 : 0.6, ease }}
+          viewport={{ once: true, amount: 0.2 }}
+          whileInView={{ opacity: 1, y: 0 }}
+        >
+          <div
+            aria-label="Skill categories"
+            className="skills-tabs-shell mx-auto w-fit max-w-full rounded-2xl border border-white/10 bg-white/[0.03] p-1.5 shadow-glass backdrop-blur-xl"
+            ref={tabsScrollRef}
+            role="tablist"
           >
-            {filteredSkills.map((skill, index) => (
-              <SkillCard
-                key={`${skillCategory}-${skill.name}`}
-                index={index}
-                inView={skillsInView}
-                skill={skill}
-              />
-            ))}
-          </motion.div>
-        </AnimatePresence>
+            <div className="skills-tabs-track flex w-max items-center gap-1">
+              {skillCategories.map((category, index) => {
+                const isActive = skillCategory === category;
+
+                return (
+                  <button
+                    aria-controls="skills-panel"
+                    aria-selected={isActive}
+                    className={cn(
+                      "group relative inline-flex h-11 shrink-0 snap-center items-center justify-center gap-2 rounded-xl px-3 text-[11px] font-semibold uppercase tracking-[0.13em] text-slate-300 transition-colors focus-ring min-[640px]:gap-1 min-[640px]:px-1.5 min-[640px]:text-[10px] min-[640px]:tracking-[0.08em] min-[900px]:gap-2 min-[900px]:px-4 min-[900px]:text-[11px] min-[900px]:tracking-[0.16em]",
+                      isActive ? "text-white" : "hover:bg-white/[0.07] hover:text-white",
+                    )}
+                    id={`skills-tab-${index}`}
+                    key={category}
+                    onClick={() => setSkillCategory(category)}
+                    onKeyDown={(event) => handleTabKeyDown(event, index)}
+                    ref={(element) => {
+                      tabRefs.current[index] = element;
+                    }}
+                    role="tab"
+                    tabIndex={isActive ? 0 : -1}
+                    type="button"
+                  >
+                    {isActive && (
+                      <motion.span
+                        aria-hidden="true"
+                        className="absolute inset-0 rounded-xl bg-gradient-to-r from-accent-cyan to-accent-purple shadow-md shadow-accent-purple/20"
+                        layoutId={reduceMotion ? undefined : "skills-active-pill"}
+                        transition={reduceMotion ? { duration: 0.2 } : tabSpring}
+                      />
+                    )}
+                    <span className="relative z-10 flex items-center gap-2 min-[640px]:gap-1">
+                      <span aria-hidden="true" className="flex h-4 w-4 items-center justify-center">
+                        {categoryIconMap[category]}
+                      </span>
+                      <span>{category}</span>
+                      <span
+                        className={cn(
+                          "flex h-5 min-w-5 items-center justify-center rounded-lg bg-white/10 px-1 text-[10px] font-bold tabular-nums text-slate-300 transition-colors",
+                          isActive && "bg-white/20 text-white",
+                        )}
+                      >
+                        {getCategoryCount(category)}
+                      </span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </motion.div>
+
+        <p aria-live="polite" className="sr-only">
+          Showing {filteredSkills.length} {skillCategory === "All" ? "" : `${skillCategory} `}
+          {filteredSkills.length === 1 ? "skill" : "skills"}
+        </p>
+
+        <div className="skills-grid-reserve mx-auto mt-10 w-full max-w-[1200px]">
+          <motion.ul
+            aria-labelledby={`skills-tab-${skillCategories.indexOf(skillCategory)}`}
+            className="skills-grid grid grid-cols-1 gap-6 min-[640px]:grid-cols-2 min-[1280px]:grid-cols-4"
+            id="skills-panel"
+            ref={skillsRef}
+            role="tabpanel"
+            style={{ gridAutoRows: "minmax(340px, 1fr)" }}
+            tabIndex={0}
+          >
+            <AnimatePresence mode="popLayout">
+              {filteredSkills.map((skill, index) => {
+                const remainder = filteredSkills.length % columns;
+                const firstOfLastRow = remainder > 0 && index === filteredSkills.length - remainder;
+                const gridColumnStart =
+                  firstOfLastRow && columns > remainder ? columns - remainder + 1 : undefined;
+
+                return (
+                  <SkillCard
+                    canHover={canHover}
+                    key={skill.name}
+                    layoutEnabled={!reduceMotion}
+                    reduceMotion={reduceMotion}
+                    revealDelay={hasRevealed ? Math.min(index * 0.04, 0.28) : (index % columns) * 0.07}
+                    skill={skill}
+                    style={gridColumnStart ? { gridColumnStart } : undefined}
+                    visible={skillsInView}
+                  />
+                );
+              })}
+            </AnimatePresence>
+          </motion.ul>
+        </div>
 
         {/* Marquee Banner */}
         <div className="mt-24 relative">
@@ -208,119 +360,186 @@ export function SkillsSection() {
   );
 }
 
-function SkillCard({
-  skill,
-  inView,
-  index,
-}: {
+type SkillCardProps = {
   skill: Skill;
-  inView: boolean;
-  index: number;
-}) {
-  const iconComponent = iconMap[skill.icon] ?? <Code2 className="h-5 w-5" />;
+  canHover: boolean;
+  reduceMotion: boolean | null;
+  layoutEnabled: boolean;
+  revealDelay: number;
+  visible: boolean;
+  style?: React.CSSProperties;
+};
 
-  const getBadgeColor = (proficiency: Skill["proficiency"]) => {
-    switch (proficiency) {
-      case "Expert":
-        return "border-emerald-400/25 bg-emerald-400/[0.09] text-emerald-400 shadow-[0_0_0_1px_rgba(16,185,129,0.08)]";
-      case "Advanced":
-        return "border-accent-cyan/25 bg-accent-cyan/[0.09] text-accent-cyan shadow-[0_0_0_1px_rgba(6,182,212,0.08)]";
-      default:
-        return "border-accent-purple/25 bg-accent-purple/[0.09] text-accent-purple shadow-[0_0_0_1px_rgba(124,58,237,0.08)]";
+const SkillCard = forwardRef<HTMLLIElement, SkillCardProps>(function SkillCard(
+  {
+  skill,
+  canHover,
+  reduceMotion,
+  layoutEnabled,
+  revealDelay,
+  visible,
+  style,
+  },
+  forwardedRef,
+) {
+  const cardRef = useRef<HTMLLIElement | null>(null);
+  const frameRef = useRef<number | null>(null);
+  const pointerSpotRef = useRef({ x: "50%", y: "50%" });
+  const progress = useMotionValue(0);
+  const progressScale = useTransform(progress, [0, 100], [0, 1]);
+  const roundedProgress = useTransform(progress, (value) => Math.round(value));
+  const barInView = useInView(cardRef, { once: true, amount: 0.25 });
+  const level = LEVELS.find((item) => skill.level >= item.min);
+
+  if (!level) {
+    throw new RangeError(`No proficiency level is configured for ${skill.name}`);
+  }
+
+  useEffect(() => {
+    if (reduceMotion) {
+      progress.set(skill.level);
+      return;
     }
+
+    if (!barInView) return;
+    const controls = animate(progress, skill.level, {
+      delay: 0.2,
+      duration: 1.2,
+      ease: "easeOut",
+    });
+    return () => controls.stop();
+  }, [barInView, progress, reduceMotion, skill.level]);
+
+  useEffect(
+    () => () => {
+      if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
+    },
+    [],
+  );
+
+  const handlePointerMove = (event: PointerEvent<HTMLLIElement>) => {
+    if (!canHover || event.pointerType !== "mouse") return;
+    const card = event.currentTarget;
+    const bounds = card.getBoundingClientRect();
+    pointerSpotRef.current = {
+      x: `${((event.clientX - bounds.left) / bounds.width) * 100}%`,
+      y: `${((event.clientY - bounds.top) / bounds.height) * 100}%`,
+    };
+    if (frameRef.current !== null) return;
+    frameRef.current = requestAnimationFrame(() => {
+      card.style.setProperty("--skill-spot-x", pointerSpotRef.current.x);
+      card.style.setProperty("--skill-spot-y", pointerSpotRef.current.y);
+      frameRef.current = null;
+    });
+  };
+
+  const BrandIcon = brandIconMap[skill.name];
+  const icon = BrandIcon ? (
+    <BrandIcon aria-hidden="true" className="h-5 w-5" />
+  ) : skill.name === "Responsive Web Design" ? (
+    <MonitorSmartphone aria-hidden="true" className="h-5 w-5" />
+  ) : (
+    iconMap[skill.icon] ?? <Code2 className="h-5 w-5" />
+  );
+  const proficiencyColor =
+    level.label === "Expert"
+      ? "border-emerald-400/25 bg-emerald-400/[0.09] text-emerald-400"
+      : level.label === "Advanced"
+        ? "border-accent-cyan/25 bg-accent-cyan/[0.09] text-accent-cyan"
+        : "border-accent-purple/25 bg-accent-purple/[0.09] text-accent-purple";
+
+  const setCardElement = (element: HTMLLIElement | null) => {
+    cardRef.current = element;
+    assignForwardedRef(forwardedRef, element);
   };
 
   return (
-    <motion.article
-      className="border-gradient glass-panel glass-hover group relative flex h-full flex-col overflow-hidden rounded-[1.5rem] border border-white/[0.08] p-6 sm:p-7 transition-all duration-300 hover:-translate-y-1 hover:border-accent-cyan/20 hover:shadow-xl hover:shadow-accent-cyan/5"
-      initial={{ opacity: 0, y: 28 }}
-      transition={{ duration: 0.5, delay: index * 0.045, ease: [0.22, 1, 0.36, 1] }}
-      viewport={{ once: true, amount: 0.25 }}
-      whileInView={{ opacity: 1, y: 0 }}
+    <motion.li
+      animate={visible ? { opacity: 1, y: 0, scale: 1 } : { opacity: 0, y: 20, scale: 0.98 }}
+      className="skills-card border-gradient group/skill glass-panel relative flex min-h-[340px] h-full flex-col overflow-hidden rounded-3xl border border-white/10 bg-white/[0.03] p-6 shadow-glass backdrop-blur-xl"
+      exit={{ opacity: 0, scale: reduceMotion ? 1 : 0.96, transition: { duration: 0.18 } }}
+      initial={{ opacity: 0, y: reduceMotion ? 0 : 20, scale: reduceMotion ? 1 : 0.98 }}
+      layout={layoutEnabled ? "position" : false}
+      onPointerMove={handlePointerMove}
+      ref={setCardElement}
+      style={style}
+      transition={{
+        opacity: { duration: reduceMotion ? 0.2 : 0.5, delay: revealDelay, ease },
+        y: { duration: reduceMotion ? 0.2 : 0.5, delay: revealDelay, ease },
+        scale: { duration: reduceMotion ? 0.2 : 0.3, delay: revealDelay, ease },
+        layout: layoutEnabled ? tabSpring : { duration: 0.2 },
+      }}
+      whileHover={canHover ? { y: -6 } : undefined}
+      whileTap={!canHover && !reduceMotion ? { scale: 0.98 } : undefined}
     >
-      {/* Ambient background gradient */}
-      <div className="pointer-events-none absolute inset-0 rounded-[1.5rem] bg-[radial-gradient(ellipse_at_top_right,rgba(6,182,212,0.06),transparent_50%),radial-gradient(ellipse_at_bottom_left,rgba(124,58,237,0.05),transparent_50%)] opacity-0 transition-opacity duration-500 group-hover:opacity-100" />
+      <span aria-hidden="true" className="skills-card-spotlight pointer-events-none absolute inset-0 opacity-0" />
 
-      {/* Decorative corner dots */}
-      <span className="pointer-events-none absolute right-4 top-4 flex gap-1 opacity-40 transition-opacity duration-300 group-hover:opacity-80">
-        <span className="h-1 w-1 rounded-full bg-white/25" />
-        <span className="h-1 w-1 rounded-full bg-white/15" />
-        <span className="h-1 w-1 rounded-full bg-white/8" />
-      </span>
+      <div className="relative z-10 flex min-h-12 items-center justify-between gap-3">
+        <span className="skills-icon-box flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-accent-cyan to-accent-purple text-white shadow-md">
+          <span aria-hidden="true">{icon}</span>
+        </span>
+        <span
+          className={cn(
+            "shrink-0 rounded-full border px-3 py-1 text-[10px] font-bold uppercase tracking-[0.12em]",
+            proficiencyColor,
+          )}
+        >
+          {level.label}
+        </span>
+      </div>
 
-      <div className="relative flex flex-col h-full gap-5">
-        {/* Header: Icon + Title + Proficiency */}
-        <div className="flex items-start justify-between gap-3 shrink-0">
-          <div className="flex items-center gap-4">
-            <div className="relative">
-              <div className="absolute -inset-1.5 rounded-xl accent-gradient opacity-0 blur transition-opacity duration-400 group-hover:opacity-35" />
-              <div className="accent-gradient-animated relative flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-xl text-white shadow-md transition-all duration-300 group-hover:scale-110 group-hover:-rotate-1">
-                {iconComponent}
-              </div>
-            </div>
-            <div>
-              <h3 className="font-heading text-[15px] font-bold tracking-tight text-white transition-colors duration-300 group-hover:text-accent-cyan sm:text-base">
-                {skill.name}
-              </h3>
-              <div className="mt-1 flex items-center gap-1.5">
-                <span className="h-1 w-1 rounded-full accent-gradient" />
-                <span className="text-[10.5px] font-medium tracking-wide text-text-muted">{skill.category}</span>
-              </div>
-            </div>
-          </div>
+      <div className="relative z-10 mt-4">
+        <h3 className="text-balance font-heading text-lg font-semibold leading-snug text-white">
+          {skill.name}
+        </h3>
+        <p className="mt-1 flex items-center gap-2 text-xs font-medium text-slate-400">
+          <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-gradient-to-r from-accent-cyan to-accent-purple" />
+          {skill.category}
+        </p>
+      </div>
 
-          <span
-            className={cn(
-              "rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider shrink-0",
-              getBadgeColor(skill.proficiency),
+      <p className="relative z-10 mt-3 text-pretty text-sm leading-[1.6] text-slate-300">
+        {skill.description}
+      </p>
+
+      <div className="relative z-10 mt-auto shrink-0 pt-5">
+        <div className="mb-2 flex items-center justify-between gap-3">
+          <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">
+            Proficiency
+          </span>
+          <span className="tabular-nums text-sm font-bold text-accent-cyan">
+            {reduceMotion ? (
+              skill.level
+            ) : (
+              <motion.span>{roundedProgress}</motion.span>
             )}
-          >
-            {skill.proficiency}
+            <span className="text-[11px] font-semibold text-slate-400">%</span>
           </span>
         </div>
-
-        {/* Description */}
-        <p className="text-[13px] leading-relaxed text-text-secondary font-normal line-clamp-2 sm:line-clamp-none grow">
-          {skill.description}
-        </p>
-
-        {/* Progress & Percentage */}
-        <div className="space-y-2.5 shrink-0 mt-auto">
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-text-muted">
-              Proficiency
-            </span>
-            <span className="flex items-center gap-1.5">
-              <span className="font-mono text-[13px] font-bold text-gradient sm:text-sm">{skill.level}</span>
-              <span className="text-[11px] font-semibold text-text-muted">%</span>
-            </span>
-          </div>
-          <div className="relative h-2 w-full overflow-hidden rounded-full bg-white/[0.07] shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
-            {/* Track gradient */}
-            <motion.div
-              className="relative h-full rounded-full"
-              initial={{ width: 0 }}
-              transition={{ duration: 1.15, ease: [0.22, 1, 0.36, 1], delay: index * 0.05 }}
-              viewport={{ once: true }}
-              whileInView={{ width: inView ? `${skill.level}%` : 0 }}
-            >
-              <div className="absolute inset-0 rounded-full accent-gradient-animated" />
-              {/* Shine effect */}
-              <div
-                className="absolute inset-0 rounded-full opacity-60"
-                style={{
-                  backgroundImage:
-                    "linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.35) 50%, transparent 100%)",
-                  backgroundSize: "200% 100%",
-                  animation: "shimmer 2.5s linear infinite",
-                }}
-              />
-            </motion.div>
-          </div>
+        <div
+          aria-label={`${skill.name} proficiency ${skill.level} percent`}
+          aria-valuemax={100}
+          aria-valuemin={0}
+          aria-valuenow={skill.level}
+          className="skills-progress-track relative h-1.5 w-full overflow-hidden rounded-full bg-white/10"
+          role="progressbar"
+        >
+          <motion.div
+            className="skills-progress-fill relative h-full origin-left rounded-full bg-gradient-to-r from-accent-cyan to-accent-purple"
+            style={{ scaleX: reduceMotion ? skill.level / 100 : progressScale }}
+          >
+            <span aria-hidden="true" className="skills-progress-glow absolute -right-2 -top-1 h-3.5 w-5 rounded-full bg-cyan-300/80 opacity-40 blur-md" />
+            <span aria-hidden="true" className="skills-progress-sweep absolute inset-y-0 -left-1/2 w-1/2 bg-gradient-to-r from-transparent via-white/50 to-transparent opacity-0" />
+          </motion.div>
         </div>
       </div>
-    </motion.article>
+    </motion.li>
   );
+});
+
+function assignForwardedRef<T>(ref: ForwardedRef<T>, value: T | null) {
+  if (typeof ref === "function") ref(value);
+  else if (ref) ref.current = value;
 }
 
 function MarqueeRow({ items, reverse }: { items: string[]; reverse: boolean }) {

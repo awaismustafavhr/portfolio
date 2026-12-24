@@ -1,65 +1,130 @@
-﻿"use client";
+"use client";
 
-import { type ReactNode, useRef } from "react";
+import { useEffect, useRef, useState, type PointerEvent, type CSSProperties } from "react";
 import Image from "next/image";
-import { motion, useInView } from "framer-motion";
+import {
+  motion,
+  useInView,
+  useMotionValue,
+  useReducedMotion,
+  useSpring,
+} from "framer-motion";
 import {
   BriefcaseBusiness,
-  CheckCircle2,
   Download,
-  FileDown,
-  Globe,
   GraduationCap,
-  Mail,
-  MapPin,
   Sparkles,
   Terminal,
-  Zap,
+  type LucideIcon,
 } from "lucide-react";
+import {
+  SiExpress,
+  SiFlutter,
+  SiMongodb,
+  SiNextdotjs,
+  SiNodedotjs,
+  SiReact,
+  SiTailwindcss,
+  SiTypescript,
+} from "react-icons/si";
 import { SectionHeading } from "./section-heading";
-import { infoGrid, stats } from "@/data/site";
+import { RESUME_FILE, stats } from "@/data/site";
 import { useCounter } from "@/hooks/useCounter";
 import { cn } from "@/lib/utils";
 
-const RESUME_FILE = "awais-mustafa-resume.pdf";
+const ease = [0.22, 1, 0.36, 1] as const;
 
-const fadeLeft = {
-  hidden: { opacity: 0, x: -34 },
-  visible: {
-    opacity: 1,
-    x: 0,
-    transition: { duration: 0.7, ease: [0.22, 1, 0.36, 1] },
-  },
-};
-
-const fadeUp = {
+const revealUp = {
   hidden: { opacity: 0, y: 24 },
   visible: {
     opacity: 1,
     y: 0,
-    transition: { duration: 0.65, ease: [0.22, 1, 0.36, 1], delay: 0.06 },
+    transition: { duration: 0.6, ease },
   },
 };
 
-const fadeRight = {
-  hidden: { opacity: 0, x: 34 },
+const revealFade = {
+  hidden: { opacity: 0 },
+  visible: {
+    opacity: 1,
+    transition: { duration: 0.6, ease },
+  },
+};
+
+const revealProfile = {
+  hidden: { opacity: 0, x: -32 },
   visible: {
     opacity: 1,
     x: 0,
-    transition: { duration: 0.7, ease: [0.22, 1, 0.36, 1], delay: 0.12 },
+    transition: { duration: 0.6, ease },
   },
 };
 
-const INFO_ICONS: Record<string, ReactNode> = {
-  Location: <MapPin className="h-[17px] w-[17px]" />,
-  Email: <Mail className="h-[17px] w-[17px]" />,
-  Availability: <CheckCircle2 className="h-[17px] w-[17px]" />,
-  Languages: <Globe className="h-[17px] w-[17px]" />,
+const staggerBlocks = {
+  hidden: {},
+  visible: { transition: { staggerChildren: 0.1 } },
 };
+
+const staggerTiles = {
+  hidden: {},
+  visible: { transition: { staggerChildren: 0.1 } },
+};
+
+const revealTile = {
+  hidden: { opacity: 0, scale: 0.96 },
+  visible: {
+    opacity: 1,
+    scale: 1,
+    transition: { duration: 0.6, ease },
+  },
+};
+
+const staggerChips = {
+  hidden: {},
+  visible: { transition: { staggerChildren: 0.04 } },
+};
+
+const infoTiles: Array<{
+  label: string;
+  value: string;
+  icon: LucideIcon;
+  status?: boolean;
+}> = [
+  { label: "Stack", value: "MERN + Flutter", icon: Terminal },
+  { label: "Status", value: "Open to Work · Freelance", icon: BriefcaseBusiness, status: true },
+  { label: "Degree", value: "BS Software Eng.", icon: GraduationCap },
+  { label: "Focus", value: "Web + Mobile Apps", icon: Sparkles },
+];
+
+const techStack = [
+  { label: "React.js", icon: SiReact, color: "#61DAFB" },
+  { label: "Next.js", icon: SiNextdotjs, color: "#FFFFFF" },
+  { label: "TypeScript", icon: SiTypescript, color: "#3178C6" },
+  { label: "Tailwind CSS", icon: SiTailwindcss, color: "#38BDF8" },
+  { label: "Node.js", icon: SiNodedotjs, color: "#5FA04E" },
+  { label: "Express.js", icon: SiExpress, color: "#FFFFFF" },
+  { label: "MongoDB", icon: SiMongodb, color: "#47A248" },
+  { label: "Flutter", icon: SiFlutter, color: "#54C5F8" },
+];
 
 export function AboutSection() {
   const statsRef = useRef<HTMLDivElement | null>(null);
+  const [finePointer, setFinePointer] = useState(false);
+  const reduceMotion = useReducedMotion();
   const statsInView = useInView(statsRef, { once: true, amount: 0.3 });
+
+  useEffect(() => {
+    const pointerQuery = window.matchMedia("(hover: hover) and (pointer: fine)");
+    const updatePointerCapability = () => setFinePointer(pointerQuery.matches);
+    updatePointerCapability();
+    pointerQuery.addEventListener("change", updatePointerCapability);
+
+    return () => {
+      pointerQuery.removeEventListener("change", updatePointerCapability);
+    };
+  }, []);
+
+  const canHover = finePointer && !reduceMotion;
 
   return (
     <section className="section-shell relative py-24 md:py-32" id="about">
@@ -82,161 +147,76 @@ export function AboutSection() {
           subtitle="Software Engineering graduate and full-stack developer — committed to clean code, intentional design, and products that make a real impact."
         />
 
-        <div className="border-gradient glass-panel mt-16 rounded-[30px] border border-white/[0.08] p-5 sm:p-7 lg:p-9 xl:p-10">
-          <div className="grid gap-7 lg:grid-cols-[minmax(250px,315px)_minmax(0,1fr)] xl:grid-cols-[minmax(250px,315px)_minmax(0,1fr)_minmax(250px,290px)] xl:gap-8">
+        <div className="border-gradient glass-panel mx-auto mt-16 w-full max-w-[1200px] rounded-[30px] border border-white/10 p-6 shadow-glass sm:p-8 lg:p-12">
+          <div className="grid items-stretch gap-8 lg:grid-cols-[minmax(340px,360px)_minmax(0,1fr)] lg:gap-12">
             <motion.div
-              className="relative mx-auto w-full max-w-[315px] lg:mx-0"
+              className="mx-auto w-full max-w-[320px] lg:mx-0 lg:max-w-none"
               initial="hidden"
-              variants={fadeLeft}
-              viewport={{ once: true, amount: 0.25 }}
-              whileInView="visible"
-            >
-              <div
-                className="pointer-events-none absolute -inset-10 -z-10 rounded-full"
-                style={{
-                  background:
-                    "radial-gradient(circle at 35% 30%, rgba(124,58,237,0.35) 0%, rgba(6,182,212,0.2) 52%, transparent 72%)",
-                  filter: "blur(46px)",
-                }}
-              />
-
-              <div className="relative rounded-[26px] p-[1.5px] shadow-[0_32px_70px_-20px_rgba(0,0,0,0.72)]">
-                <div
-                  className="absolute inset-0 rounded-[26px]"
-                  style={{
-                    background:
-                      "linear-gradient(145deg, rgba(124,58,237,0.78) 0%, rgba(6,182,212,0.5) 52%, rgba(236,72,153,0.45) 100%)",
-                  }}
-                />
-                <div className="relative overflow-hidden rounded-[24.5px] bg-[#0c0c16] p-2.5">
-                  <div className="relative overflow-hidden rounded-[21px]">
-                    <Image
-                      alt="Awais Mustafa – Full Stack Developer"
-                      className="aspect-[4/5] w-full object-contain bg-[#0a0a14]"
-                      height={1100}
-                      priority
-                      src="/images/profile-portrait.png"
-                      width={880}
-                    />
-                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/48 via-black/[0.04] to-transparent" />
-                    <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/25 to-transparent" />
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-4 rounded-2xl border border-white/[0.1] bg-white/[0.03] px-4 py-3 backdrop-blur-sm">
-                <p className="font-heading text-[13.5px] font-bold text-white">
-                  M. Awais Mustafa
-                </p>
-                <p className="mt-1 text-[9.5px] font-bold uppercase tracking-[0.23em] text-gradient">
-                  Full Stack Developer
-                </p>
-              </div>
-            </motion.div>
-
-            <motion.div
-              className="min-w-0"
-              initial="hidden"
-              variants={fadeUp}
+              variants={reduceMotion ? revealFade : revealProfile}
               viewport={{ once: true, amount: 0.2 }}
               whileInView="visible"
             >
-              <div className="mb-6 flex justify-center lg:justify-start">
-                <div className="inline-flex items-center gap-2.5 rounded-full border border-accent-cyan/30 bg-accent-cyan/[0.07] px-4 py-2">
-                  <span className="relative flex h-2 w-2">
-                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-accent-cyan opacity-45" />
-                    <span className="relative inline-flex h-2 w-2 rounded-full bg-accent-cyan" />
-                  </span>
-                  <Zap className="h-3 w-3 text-accent-cyan" />
-                  <span className="text-[10px] font-bold uppercase tracking-[0.28em] text-gradient">
-                    Full Stack Developer
-                  </span>
-                </div>
-              </div>
+              <ProfileCard canHover={canHover} reduceMotion={reduceMotion} />
+            </motion.div>
 
-              <h3 className="text-center font-heading text-[27px] font-bold leading-[1.15] tracking-tight text-white sm:text-[31px] md:text-[35px] lg:text-left">
-                Building digital products with
-                <span className="text-gradient"> clean code</span> and
-                <span className="text-gradient"> intentional design</span>
-              </h3>
-
-              <div className="mt-6 space-y-4 text-[14px] leading-8 text-text-secondary sm:text-[15px]">
-                <p className="rounded-2xl border border-white/[0.07] bg-white/[0.015] px-4 py-3.5 text-left">
-                  I am a dedicated full-stack developer and Software Engineering graduate
-                  (COMSATS University, 2022–2026) with hands-on experience across web
-                  development, data science, and production-grade systems.
-                </p>
-                <p className="rounded-2xl border border-white/[0.07] bg-white/[0.015] px-4 py-3.5 text-left">
+            <motion.div
+              className="flex min-w-0 flex-col gap-6 lg:h-full"
+              initial="hidden"
+              variants={staggerBlocks}
+              viewport={{ once: true, amount: 0.2 }}
+              whileInView="visible"
+            >
+              <motion.div
+                className="glass-panel hero-stat-card relative rounded-2xl border border-white/10 bg-white/[0.03] p-7 shadow-glass backdrop-blur-xl sm:p-8"
+                variants={reduceMotion ? revealFade : revealUp}
+              >
+                <p className="max-w-[65ch] text-pretty text-[16px] leading-[1.7] text-text-secondary md:text-[17px]">
                   With 1+ years of professional experience — including an onsite role at{" "}
-                  <span className="font-semibold text-white/90">CodeDesk Studio</span> — I
-                  have built and shipped production apps using JavaScript, React, Next.js,
-                  and Node.js, collaborating across frontend and backend teams daily.
+                  <BioHighlight reduceMotion={reduceMotion}>CodeDesk Studio</BioHighlight> — I
+                  have built and shipped production apps using JavaScript, React, Next.js, and
+                  Node.js, collaborating across frontend and backend teams daily.
                 </p>
-                <p className="rounded-2xl border border-white/[0.07] bg-white/[0.015] px-4 py-3.5 text-left">
-                  I am committed to continuous improvement, exploring new engineering
-                  patterns, and delivering meaningful digital products that create real
-                  impact for users and businesses.
+                <p className="mt-4 max-w-[65ch] text-pretty text-[16px] leading-[1.7] text-text-secondary md:text-[17px]">
+                  I am committed to continuous improvement, exploring new engineering patterns,
+                  and delivering{" "}
+                  <BioHighlight reduceMotion={reduceMotion}>
+                    meaningful digital products
+                  </BioHighlight>{" "}
+                  that create real impact for users and businesses.
                 </p>
-              </div>
+              </motion.div>
 
-              <div className="mt-6 grid gap-3 sm:grid-cols-2">
-                <QuickFactCard
-                  icon={<Terminal className="h-[16px] w-[16px]" />}
-                  label="Stack"
-                  value="MERN + Flutter"
-                />
-                <QuickFactCard
-                  icon={<BriefcaseBusiness className="h-[16px] w-[16px]" />}
-                  label="Status"
-                  value="Open to Work"
-                />
-                <QuickFactCard
-                  icon={<GraduationCap className="h-[16px] w-[16px]" />}
-                  label="Degree"
-                  value="BS Software Eng."
-                />
-                <QuickFactCard
-                  icon={<Sparkles className="h-[16px] w-[16px]" />}
-                  label="Focus"
-                  value="Full Stack · Web"
-                />
-              </div>
+              <InfoTiles canHover={canHover} reduceMotion={reduceMotion} />
 
-              <div className="mt-6 flex flex-wrap justify-center gap-2 lg:justify-start">
-                {[
-                  "React.js",
-                  "Next.js",
-                  "Node.js",
-                  "MongoDB",
-                  "Flutter",
-                  "TypeScript",
-                  "Tailwind CSS",
-                  "Express.js",
-                ].map((tech) => (
-                  <span
-                    className="glass-panel inline-flex items-center gap-1.5 rounded-xl border-white/[0.07] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-text-secondary"
-                    key={tech}
+              <motion.div
+                className="flex items-center gap-3"
+                variants={reduceMotion ? revealFade : revealUp}
+              >
+                <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-text-secondary">
+                  Tech I Work With
+                </span>
+                <span className="h-px flex-1 bg-gradient-to-r from-accent-cyan/70 via-accent-purple/50 to-transparent" />
+              </motion.div>
+
+              <motion.ul
+                className="grid grid-cols-2 gap-3 min-[640px]:grid-cols-4"
+                variants={staggerChips}
+              >
+                {techStack.map(({ label, icon: Icon, color }) => (
+                  <motion.li
+                    className="about-tech-chip group/chip glass-panel flex h-10 min-w-0 items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-300 shadow-glass transition-colors focus-within:ring-2 focus-within:ring-accent-cyan/60 sm:text-[11px] sm:tracking-[0.18em]"
+                    key={label}
+                    style={{ "--tech-brand-color": color } as CSSProperties}
+                    variants={reduceMotion ? revealFade : revealUp}
+                    whileHover={canHover ? { y: -3 } : undefined}
+                    whileTap={!finePointer && !reduceMotion ? { scale: 0.98 } : undefined}
                   >
-                    <span className="h-1 w-1 rounded-full accent-gradient" />
-                    {tech}
-                  </span>
+                    <Icon aria-hidden="true" className="about-tech-icon h-4 w-4 shrink-0" />
+                    <span className="min-w-0 text-center">{label}</span>
+                  </motion.li>
                 ))}
-              </div>
+              </motion.ul>
             </motion.div>
-
-            <motion.aside
-              className="space-y-3 xl:block"
-              initial="hidden"
-              variants={fadeRight}
-              viewport={{ once: true, amount: 0.2 }}
-              whileInView="visible"
-            >
-              <p className="text-[9.5px] font-bold uppercase tracking-[0.3em] text-text-muted">
-                Quick Info
-              </p>
-              <InfoCards />
-              <DownloadCVButton />
-            </motion.aside>
           </div>
         </div>
 
@@ -249,6 +229,8 @@ export function AboutSection() {
               label={item.label}
               suffix={item.suffix}
               value={item.value}
+              canHover={canHover}
+              reduceMotion={reduceMotion}
             />
           ))}
         </div>
@@ -257,87 +239,227 @@ export function AboutSection() {
   );
 }
 
-function InfoCards() {
+function ProfileCard({
+  canHover,
+  reduceMotion,
+}: {
+  canHover: boolean;
+  reduceMotion: boolean | null;
+}) {
+  const rotateX = useMotionValue(0);
+  const rotateY = useMotionValue(0);
+  const springRotateX = useSpring(rotateX, { stiffness: 160, damping: 20, mass: 0.4 });
+  const springRotateY = useSpring(rotateY, { stiffness: 160, damping: 20, mass: 0.4 });
+
+  const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    if (!canHover || event.pointerType !== "mouse") return;
+    const bounds = event.currentTarget.getBoundingClientRect();
+    const offsetX = (event.clientX - bounds.left) / bounds.width - 0.5;
+    const offsetY = (event.clientY - bounds.top) / bounds.height - 0.5;
+
+    rotateX.set(-offsetY * 12);
+    rotateY.set(offsetX * 12);
+    event.currentTarget.style.setProperty("--glare-x", `${(offsetX + 0.5) * 100}%`);
+    event.currentTarget.style.setProperty("--glare-y", `${(offsetY + 0.5) * 100}%`);
+  };
+
+  const resetTilt = () => {
+    rotateX.set(0);
+    rotateY.set(0);
+  };
+
   return (
-    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-1">
-      {infoGrid.map((item) => (
-        <div
-          className={cn(
-            "glass-panel group relative flex items-center gap-3.5 overflow-hidden rounded-[16px] border border-white/[0.07] p-3.5",
-            "transition-all duration-300 hover:-translate-y-[2px] hover:border-accent-cyan/30 hover:shadow-[0_8px_32px_-8px_rgba(6,182,212,0.18)]",
-          )}
-          key={item.label}
-        >
-          <div className="pointer-events-none absolute inset-0 rounded-[16px] bg-gradient-to-br from-accent-purple/[0.05] to-accent-cyan/[0.05] opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
+    <div className="relative h-full" style={{ perspective: 1000 }}>
+      <div
+        aria-hidden="true"
+        className={cn(
+          "about-profile-glow pointer-events-none absolute -inset-8 rounded-[32px]",
+          !reduceMotion && "about-profile-glow-active",
+        )}
+      />
+      <motion.div
+        className="group/profile about-profile-card relative flex h-full flex-col rounded-[26px] p-[2px]"
+        onPointerLeave={resetTilt}
+        onPointerMove={handlePointerMove}
+        style={{ rotateX: springRotateX, rotateY: springRotateY, transformStyle: "preserve-3d" }}
+        whileTap={!canHover && !reduceMotion ? { scale: 0.98 } : undefined}
+      >
+        <div className="about-profile-photo-wrap relative flex min-h-[420px] flex-1 overflow-hidden rounded-[24px]">
+          <Image
+            alt="Portrait of M. Awais Mustafa"
+            className="about-profile-photo absolute inset-0 h-full w-full object-cover object-top"
+            height={1100}
+            loading="lazy"
+            sizes="(min-width: 1024px) 360px, (min-width: 640px) 320px, calc(100vw - 80px)"
+            src="/images/profile-portrait.png"
+            width={880}
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-48 bg-gradient-to-t from-black/80 via-black/25 to-transparent"
+          />
+          <div
+            aria-hidden="true"
+            className="about-profile-glare pointer-events-none absolute inset-0 opacity-0"
+          />
 
-          <div className="accent-gradient-animated relative flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] text-white shadow-md transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-3">
-            {INFO_ICONS[item.label] ?? <BriefcaseBusiness className="h-[17px] w-[17px]" />}
-          </div>
-
-          <div className="relative min-w-0 flex-1">
-            <p className="text-[8.5px] font-bold uppercase tracking-[0.3em] text-text-muted">
-              {item.label}
-            </p>
-            <p className="mt-0.5 truncate text-[12.5px] font-semibold text-white/85 transition-colors duration-200 group-hover:text-white">
-              {item.value}
+          <div className="about-name-plate absolute inset-x-4 bottom-4 z-10 flex min-h-[88px] flex-col justify-center rounded-2xl border border-white/10 bg-black/40 px-5 py-4 shadow-glass backdrop-blur-md">
+            <p className="font-heading text-base font-bold text-white">M. Awais Mustafa</p>
+            <p className="mt-1 text-[11px] font-bold uppercase tracking-[0.2em] text-text-secondary">
+              Full Stack Developer
             </p>
           </div>
         </div>
-      ))}
+
+        <div className="pt-4">
+          <ResumeDownloadButton canHover={canHover} reduceMotion={reduceMotion} />
+        </div>
+      </motion.div>
     </div>
   );
 }
 
-function DownloadCVButton() {
+function ResumeDownloadButton({
+  canHover,
+  reduceMotion,
+}: {
+  canHover: boolean;
+  reduceMotion: boolean | null;
+}) {
+  const x = useMotionValue(0);
+  const y = useMotionValue(0);
+  const springX = useSpring(x, { stiffness: 180, damping: 16, mass: 0.2 });
+  const springY = useSpring(y, { stiffness: 180, damping: 16, mass: 0.2 });
+
+  const moveWithPointer = (event: PointerEvent<HTMLAnchorElement>) => {
+    if (!canHover || event.pointerType !== "mouse") return;
+    const bounds = event.currentTarget.getBoundingClientRect();
+    x.set(((event.clientX - bounds.left) / bounds.width - 0.5) * 12);
+    y.set(((event.clientY - bounds.top) / bounds.height - 0.5) * 12);
+  };
+
+  const resetPointer = () => {
+    x.set(0);
+    y.set(0);
+  };
+
+  const iconVariants = {
+    rest: { y: 0 },
+    hover: canHover
+      ? { y: [0, 3, 0], transition: { duration: 0.8, ease: "easeInOut", repeat: Infinity } }
+      : { y: 0 },
+  };
+
   return (
-    <a
-      className={cn(
-        "btn-primary glow-ring-strong interactive-press focus-ring group relative inline-flex w-full items-center justify-center gap-3 overflow-hidden rounded-[16px] accent-gradient-animated px-5 py-4 text-[13px] font-semibold text-white shadow-lg",
-      )}
+    <motion.a
+      className="btn-primary hero-cta-primary hero-work-button focus-ring group relative flex h-14 w-full items-center justify-center gap-3 overflow-hidden rounded-full bg-gradient-to-r from-accent-cyan to-accent-purple px-5 text-sm font-semibold text-white shadow-glow"
       download={RESUME_FILE}
       href={`/${RESUME_FILE}`}
+      initial="rest"
+      onPointerLeave={resetPointer}
+      onPointerMove={moveWithPointer}
+      style={{ x: springX, y: springY }}
+      variants={{ rest: { scale: 1 }, hover: { scale: canHover ? 1.02 : 1 } }}
+      whileHover={canHover ? "hover" : undefined}
+      whileTap={!canHover && !reduceMotion ? { scale: 0.98 } : !reduceMotion ? { scale: 0.97 } : undefined}
     >
       <span
-        className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-500 group-hover:opacity-100"
-        style={{
-          backgroundImage:
-            "linear-gradient(105deg, transparent 30%, rgba(255,255,255,0.2) 50%, transparent 70%)",
-          backgroundSize: "200% 100%",
-          animation: "shimmer 2s linear infinite",
-        }}
+        aria-hidden="true"
+        className="hero-button-shimmer pointer-events-none absolute inset-y-0 left-0 w-1/3 -translate-x-[160%] skew-x-[-18deg] bg-gradient-to-r from-transparent via-white/25 to-transparent"
       />
-
-      <FileDown className="relative z-10 h-[17px] w-[17px] shrink-0 transition-transform duration-300 group-hover:-translate-y-0.5" />
-      <span className="relative z-10 font-semibold">Download CV</span>
-      <span className="relative z-10 rounded-md bg-white/[0.18] px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-wider text-white/80">
+      <motion.span
+        aria-hidden="true"
+        className="relative z-10 flex h-5 w-5 items-center justify-center"
+        variants={iconVariants}
+      >
+        <Download className="h-4 w-4" />
+      </motion.span>
+      <span className="relative z-10">Download CV</span>
+      <span className="relative z-10 rounded-md bg-white/[0.18] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
         PDF
       </span>
-      <Download className="relative z-10 ml-auto h-4 w-4 opacity-45 transition-transform duration-300 group-hover:translate-x-0.5" />
-    </a>
+    </motion.a>
   );
 }
 
-function QuickFactCard({
-  icon,
-  label,
-  value,
+function BioHighlight({
+  children,
+  reduceMotion,
 }: {
-  icon: ReactNode;
-  label: string;
-  value: string;
+  children: string;
+  reduceMotion: boolean | null;
 }) {
   return (
-    <div className="glass-panel group flex items-center gap-3 rounded-[14px] border-white/[0.06] p-3 transition-colors duration-300 hover:border-accent-cyan/20">
-      <div className="accent-gradient-animated flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] text-white shadow-sm transition-transform duration-300 group-hover:scale-105">
-        {icon}
-      </div>
-      <div className="min-w-0">
-        <p className="text-[8.5px] font-bold uppercase tracking-[0.26em] text-text-muted">
-          {label}
-        </p>
-        <p className="mt-0.5 truncate text-[12px] font-semibold text-white/85">{value}</p>
-      </div>
-    </div>
+    <span className="relative inline-block font-semibold text-white">
+      {children}
+      <motion.span
+        aria-hidden="true"
+        className="absolute inset-x-0 -bottom-0.5 h-px origin-left bg-gradient-to-r from-accent-cyan to-accent-purple"
+        initial={{ scaleX: reduceMotion ? 1 : 0 }}
+        transition={{ duration: 0.8, delay: 0.25, ease }}
+        viewport={{ once: true }}
+        whileInView={{ scaleX: 1 }}
+      />
+    </span>
+  );
+}
+
+function InfoTiles({
+  canHover,
+  reduceMotion,
+}: {
+  canHover: boolean;
+  reduceMotion: boolean | null;
+}) {
+  return (
+    <motion.dl
+      className="grid grid-cols-2 gap-4"
+      variants={staggerTiles}
+    >
+      {infoTiles.map(({ label, value, icon: Icon, status }) => (
+        <motion.div
+          className="group/info group/stat hero-stat-card glass-panel relative flex min-h-[76px] min-w-0 items-center gap-3 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03] p-3 shadow-glass backdrop-blur-xl transition-colors focus-within:ring-2 focus-within:ring-accent-cyan/50 max-[480px]:min-h-[132px] max-[480px]:flex-col max-[480px]:justify-center max-[480px]:gap-2 max-[480px]:text-center"
+          key={label}
+          onPointerMove={canHover ? updateTileSpotlight : undefined}
+          variants={reduceMotion ? revealFade : revealTile}
+          whileHover={canHover ? { y: -4 } : undefined}
+          whileTap={!canHover && !reduceMotion ? { scale: 0.98 } : undefined}
+        >
+          <span
+            aria-hidden="true"
+            className="about-info-spotlight pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-200 group-hover/info:opacity-100"
+          />
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-4 top-0 h-px bg-gradient-to-r from-transparent via-white/20 to-transparent"
+          />
+          <span className="about-icon-box relative z-10 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl accent-gradient-animated text-white shadow-glass transition-transform">
+            <Icon aria-hidden="true" className="h-5 w-5" />
+          </span>
+          <span className="relative z-10 min-w-0 flex-1">
+            <dt className="text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-400">
+              {label}
+            </dt>
+            <dd className="mt-1 flex items-center gap-2 text-[12px] font-semibold leading-snug text-white/90 max-[480px]:justify-center">
+              {status ? <span aria-hidden="true" className="about-status-dot shrink-0" /> : null}
+              <span>{value}</span>
+            </dd>
+          </span>
+        </motion.div>
+      ))}
+    </motion.dl>
+  );
+}
+
+function updateTileSpotlight(event: PointerEvent<HTMLDivElement>) {
+  const bounds = event.currentTarget.getBoundingClientRect();
+  event.currentTarget.style.setProperty(
+    "--spotlight-x",
+    `${((event.clientX - bounds.left) / bounds.width) * 100}%`,
+  );
+  event.currentTarget.style.setProperty(
+    "--spotlight-y",
+    `${((event.clientY - bounds.top) / bounds.height) * 100}%`,
   );
 }
 
@@ -347,32 +469,45 @@ function StatCard({
   suffix,
   inView,
   index,
+  canHover,
+  reduceMotion,
 }: {
   label: string;
   value: number;
   suffix: string;
   inView: boolean;
   index: number;
+  canHover: boolean;
+  reduceMotion: boolean | null;
 }) {
-  const count = useCounter(value, inView);
+  const count = useCounter(value, inView && !reduceMotion, 1500);
+  const displayedCount = reduceMotion ? value : count;
 
   return (
     <motion.div
       className={cn(
-        "glass-panel glass-hover border-gradient group relative overflow-hidden rounded-2xl border border-white/[0.07] px-6 py-7 text-center transition-all duration-400",
-        "hover:-translate-y-2 hover:border-accent-cyan/25 hover:shadow-xl hover:shadow-accent-purple/10",
+        "about-stat-card glass-panel glass-hover border-gradient group/stat relative overflow-hidden rounded-2xl border border-white/[0.07] px-6 py-7 text-center",
+        !reduceMotion && "about-stat-float",
       )}
-      initial={{ opacity: 0, y: 20 }}
+      style={{ "--float-delay": `${index * -1.5}s` } as CSSProperties}
+      initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 20 }}
       transition={{ duration: 0.55, delay: index * 0.09 }}
       viewport={{ once: true, amount: 0.4 }}
-      whileInView={{ opacity: 1, y: 0 }}
+      onPointerMove={canHover ? updateTileSpotlight : undefined}
+      whileInView={reduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
+      whileHover={!reduceMotion ? { y: -6 } : undefined}
     >
       <div className="pointer-events-none absolute inset-0 rounded-2xl bg-gradient-to-br from-accent-cyan/[0.06] via-transparent to-accent-purple/[0.06] opacity-0 transition-opacity duration-400 group-hover:opacity-100" />
+      <div
+        aria-hidden="true"
+        className="hero-stat-spotlight pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover/stat:opacity-100"
+        onPointerMove={updateTileSpotlight}
+      />
       <span className="pointer-events-none absolute left-3 top-3 h-1.5 w-1.5 rounded-full accent-gradient opacity-35 transition-opacity group-hover:opacity-90" />
       <span className="pointer-events-none absolute bottom-3 right-3 h-1.5 w-1.5 rounded-full accent-gradient opacity-35 transition-opacity group-hover:opacity-90" />
 
       <p className="relative font-heading text-[38px] font-bold leading-none tracking-tight text-gradient sm:text-[44px] md:text-5xl">
-        {count}
+        {displayedCount}
         <span className="text-white/65">{inView ? suffix : ""}</span>
       </p>
       <p className="relative mt-3 text-[10px] font-bold uppercase tracking-[0.28em] text-text-muted">

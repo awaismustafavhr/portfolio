@@ -1,12 +1,29 @@
 "use client";
 
-import { motion, useReducedMotion } from "framer-motion";
-import { ArrowRight, Download, Mail, Code2, Facebook, Github, Linkedin } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import {
+  animate as animateValue,
+  motion,
+  useInView,
+  useMotionValue,
+  useReducedMotion,
+  useSpring,
+} from "framer-motion";
+import {
+  ArrowRight,
+  Code2,
+  Download,
+  Facebook,
+  Github,
+  Linkedin,
+  Mail,
+  Twitter,
+  type LucideIcon,
+} from "lucide-react";
 import { ParticlesBackground } from "@/components/ui/particles-background";
 import { useSmoothScroll } from "@/components/ui/smooth-scroll-provider";
-import { heroRoles, socialLinks } from "@/data/site";
+import { heroRoles, RESUME_FILE, socialLinks } from "@/data/site";
 import { useTypewriter } from "@/hooks/useTypewriter";
-import { cn } from "@/lib/utils";
 
 const fadeUp = {
   hidden: { opacity: 0, y: 32 },
@@ -18,6 +35,71 @@ const heroContainer = {
   visible: {
     transition: { staggerChildren: 0.13, delayChildren: 0.1 },
   },
+};
+
+const lowerFadeUp = {
+  hidden: { opacity: 0, y: 24 },
+  visible: {
+    opacity: 1,
+    y: 0,
+    transition: { duration: 0.6, ease: [0.22, 1, 0.36, 1] },
+  },
+};
+
+const lowerFadeOnly = {
+  hidden: { opacity: 0, y: 0 },
+  visible: {
+    opacity: 1,
+    y: 0,
+    transition: { duration: 0.6, ease: [0.22, 1, 0.36, 1] },
+  },
+};
+
+const lowerSequence = {
+  hidden: {},
+  visible: {
+    transition: { staggerChildren: 0.1, delayChildren: 0.1 },
+  },
+};
+
+const statGridSequence = {
+  hidden: {},
+  visible: {
+    transition: { staggerChildren: 0.1 },
+  },
+};
+
+const socialIconSequence = {
+  hidden: {},
+  visible: {
+    transition: { staggerChildren: 0.08, delayChildren: 0.1 },
+  },
+};
+
+const socialIconVariants = {
+  hidden: { opacity: 0, y: 12, scale: 0.85 },
+  visible: {
+    opacity: 1,
+    y: 0,
+    scale: 1,
+    transition: { duration: 0.45, ease: [0.22, 1, 0.36, 1] },
+  },
+};
+
+const socialIconFadeOnly = {
+  hidden: { opacity: 0 },
+  visible: {
+    opacity: 1,
+    transition: { duration: 0.45, ease: [0.22, 1, 0.36, 1] },
+  },
+};
+
+const socialIconMap: Record<string, LucideIcon> = {
+  github: Github,
+  facebook: Facebook,
+  x: Twitter,
+  linkedin: Linkedin,
+  mail: Mail,
 };
 
 export function HeroSection() {
@@ -114,118 +196,92 @@ export function HeroSection() {
             )}
           </motion.div>
 
-          {/* Description */}
-          <motion.p
-            variants={fadeUp}
-            className="mt-8 max-w-2xl text-[15px] leading-8 text-text-secondary sm:text-base md:text-[17px] md:leading-[2]"
+          <motion.div
+            className="mt-8 flex w-full max-w-[640px] flex-col items-center pb-16"
+            initial="hidden"
+            variants={lowerSequence}
+            viewport={{ once: true, amount: 0.25 }}
+            whileInView="visible"
           >
-            I craft premium web experiences with the MERN stack. Engineering
-            <span className="text-white/90"> clean code</span>,
-            <span className="text-white/90"> thoughtful design</span>, and
-            performant interfaces that turn ideas into remarkable digital products.
-          </motion.p>
-
-          {/* Stats row */}
-          <motion.div variants={fadeUp} className="mt-10 grid w-full max-w-xl grid-cols-3 gap-3 sm:gap-6">
-            {[
-              { label: "Experience", value: "1+ Yrs" },
-              { label: "Projects", value: "10+" },
-              { label: "Satisfaction", value: "95%" },
-            ].map((stat) => (
-              <div key={stat.label} className="glass-panel rounded-2xl border-white/[0.08] px-3 py-3 sm:px-4 sm:py-4">
-                <p className="font-heading text-[17px] font-bold text-gradient sm:text-xl md:text-2xl">{stat.value}</p>
-                <p className="mt-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-text-muted sm:text-[11px]">{stat.label}</p>
-              </div>
-            ))}
-          </motion.div>
-
-          {/* CTA Buttons */}
-          <motion.div variants={fadeUp} className="mt-11 flex flex-wrap items-center justify-center gap-4">
-            <button
-              className="btn-primary hero-cta-primary glow-ring-strong interactive-press focus-ring group inline-flex items-center gap-2.5 overflow-hidden rounded-full accent-gradient-animated px-8 py-4 text-[14px] font-semibold text-white sm:px-10 sm:py-4.5 sm:text-sm"
-              onClick={() => scrollTo("#projects")}
-              type="button"
+            <motion.p
+              className="w-full text-balance text-[15px] leading-[1.7] text-text-secondary sm:text-base md:text-[17px]"
+              variants={reduceMotion ? lowerFadeOnly : lowerFadeUp}
             >
-              <span className="relative z-10 flex items-center gap-2.5">
-                View My Work
-                <span className="relative inline-flex">
-                  <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" />
-                </span>
-              </span>
-            </button>
+              I build fast, polished web apps with the MERN stack and Flutter —{" "}
+              <span className="hero-lower-gradient-text">clean code</span>,{" "}
+              <span className="hero-lower-gradient-text">thoughtful design</span>, and interfaces people
+              actually enjoy using.
+            </motion.p>
 
-            <a
-              className="glass-panel border-gradient hero-cta-secondary interactive-press focus-ring group inline-flex items-center gap-2.5 rounded-full border-white/[0.12] px-8 py-4 text-[14px] font-semibold text-white sm:px-10 sm:py-4.5 sm:text-sm"
-              download="awais-mustafa-resume.pdf"
-              href="/awais-mustafa-resume.pdf"
+            <motion.div
+              className="mt-12 grid w-full grid-cols-3 gap-4 sm:gap-5"
+              variants={statGridSequence}
             >
-              <span className="relative flex h-6 w-6 items-center justify-center">
-                <Download className="h-4 w-4 transition-transform duration-300 group-hover:-translate-y-0.5" />
-              </span>
-              Download CV
-            </a>
-          </motion.div>
+              <HeroStatCard label="Years Experience" value={1} suffix="+" index={0} />
+              <HeroStatCard label="Projects Built" value={5} suffix="+" index={1} />
+              <HeroStatCard label="Platforms" value="Web + Mobile" index={2} />
+            </motion.div>
 
-          {/* Social Links */}
-          <motion.div variants={fadeUp} className="mt-11 flex flex-wrap items-center justify-center gap-3 sm:gap-3.5">
-            <span className="mr-1 hidden items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.28em] text-text-muted sm:inline-flex">
-              <span className="h-px w-8 bg-gradient-to-r from-transparent to-white/20" />
-              Connect
-            </span>
-            {socialLinks.map((item, index) => (
-              <motion.a
-                key={item.label}
-                aria-label={item.label}
-                className="group/soc relative focus-ring"
-                href={item.href}
-                rel={item.icon === "mail" ? undefined : "noreferrer"}
-                target={item.icon === "mail" ? undefined : "_blank"}
-                initial={{ opacity: 0, scale: 0.82, y: 16 }}
-                animate={{ opacity: 1, scale: 1, y: 0 }}
-                transition={{ delay: 0.95 + index * 0.07, duration: 0.48, ease: [0.22, 1, 0.36, 1] }}
+            <motion.div
+              className="mt-10 flex w-full flex-col items-center justify-center gap-4 min-[480px]:flex-row"
+              variants={reduceMotion ? lowerFadeOnly : lowerFadeUp}
+            >
+              <MagneticWorkButton reduceMotion={reduceMotion} onClick={() => scrollTo("#projects")} />
+              <DownloadResumeButton reduceMotion={reduceMotion} />
+            </motion.div>
+
+            <motion.div
+              className="mt-10 flex w-full flex-col items-center"
+              variants={reduceMotion ? lowerFadeOnly : lowerFadeUp}
+            >
+              <motion.div
+                className="flex w-full items-center justify-center gap-3"
+                variants={reduceMotion ? lowerFadeOnly : lowerFadeUp}
               >
-                {/* Ambient glow on hover */}
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute -inset-1.5 rounded-[22px] opacity-0 blur-xl transition-all duration-500 ease-out group-hover/soc:opacity-60"
-                  style={{ backgroundColor: item.glowColor }}
-                />
-                {/* Outer frame */}
-                <span
-                  className={cn(
-                    "glass-panel relative flex h-11 w-11 items-center justify-center overflow-hidden rounded-[20px] border transition-all duration-400 ease-out will-change-transform",
-                    "border-white/[0.09] hover:-translate-y-1 sm:h-12 sm:w-12",
-                  )}
-                >
-                  {/* Gradient inner background on hover */}
-                  <span
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-[1px] rounded-[19px] opacity-0 transition-opacity duration-400 ease-out group-hover/soc:opacity-100"
-                    style={{
-                      background: `radial-gradient(circle at 30% 20%, ${item.glowColor}55 0%, transparent 65%)`,
-                    }}
-                  />
-                  {/* Thin border accent on hover */}
-                  <span
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 rounded-[20px] border opacity-0 transition-opacity duration-400 group-hover/soc:opacity-100"
-                    style={{ borderColor: `${item.color}66` }}
-                  />
-                  {/* Icon */}
-                  <span
-                    className="social-icon-wrap relative z-10 flex h-[18px] w-[18px] items-center justify-center transition-all duration-400 ease-out group-hover/soc:scale-110"
-                    style={
-                      {
-                        color: "rgba(255,255,255,0.40)",
-                        "--brand-color": item.color,
-                      } as React.CSSProperties
-                    }
-                  >
-                    <SocialIcon type={item.icon} />
-                  </span>
+                <span className="h-px w-10 bg-gradient-to-r from-transparent to-accent-cyan/60 sm:w-16" />
+                <span className="text-[11px] font-semibold uppercase tracking-[0.24em] text-text-secondary">
+                  Connect
                 </span>
-              </motion.a>
-            ))}
+                <span className="h-px w-10 bg-gradient-to-l from-transparent to-accent-purple/60 sm:w-16" />
+              </motion.div>
+
+              <motion.div
+                className="mt-5 flex flex-wrap items-center justify-center gap-3"
+                variants={socialIconSequence}
+              >
+                {socialLinks.map((item) => {
+                  const Icon = socialIconMap[item.icon];
+                  const label =
+                    item.icon === "mail" ? "Email Awais Mustafa" : `${item.label} profile`;
+
+                  return (
+                    <motion.a
+                      key={item.label}
+                      aria-label={label}
+                      className="group/social relative flex h-12 w-12 items-center justify-center rounded-[18px] border border-white/10 bg-white/[0.03] text-text-secondary shadow-glass backdrop-blur-xl transition-colors duration-200 hover:border-accent-cyan/40 hover:text-accent-cyan focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/70 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                      href={item.href}
+                      rel="noopener noreferrer"
+                      target="_blank"
+                      variants={reduceMotion ? socialIconFadeOnly : socialIconVariants}
+                      whileHover={reduceMotion ? undefined : { y: -4, scale: 1.1 }}
+                      whileTap={reduceMotion ? undefined : { scale: 0.95 }}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute -inset-px rounded-[18px] opacity-0 shadow-[0_0_0_1px_rgba(6,182,212,0.45),0_0_24px_rgba(6,182,212,0.2)] transition-opacity duration-200 group-hover/social:opacity-100 group-focus-visible/social:opacity-100"
+                      />
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md border border-white/10 bg-background-secondary px-2 py-1 text-[10px] font-medium text-text-primary opacity-0 shadow-glass transition-opacity duration-200 group-hover/social:opacity-100 group-focus-visible/social:opacity-100"
+                      >
+                        {item.label}
+                      </span>
+                      <Icon aria-hidden="true" className="h-5 w-5" />
+                    </motion.a>
+                  );
+                })}
+              </motion.div>
+            </motion.div>
           </motion.div>
         </motion.div>
       </div>
@@ -233,36 +289,168 @@ export function HeroSection() {
   );
 }
 
-function SocialIcon({ type }: { type: string }) {
-  if (type === "mail") return <Mail className="h-[18px] w-[18px]" />;
+function HeroStatCard({
+  label,
+  value,
+  suffix = "",
+  index,
+}: {
+  label: string;
+  value: number | string;
+  suffix?: string;
+  index: number;
+}) {
+  const cardRef = useRef<HTMLDivElement>(null);
+  const isInView = useInView(cardRef, { once: true, amount: 0.55 });
+  const reduceMotion = useReducedMotion();
+  const targetValue = typeof value === "number" ? value : null;
+  const [count, setCount] = useState(targetValue ?? 0);
 
-  if (type === "linkedin") {
-    return (
-      <svg aria-hidden="true" className="h-[18px] w-[18px] fill-current" viewBox="0 0 24 24">
-        <path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.41v1.56h.05c.47-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28ZM5.34 7.43a2.06 2.06 0 1 1 0-4.12 2.06 2.06 0 0 1 0 4.12Zm1.78 13.02H3.56V9h3.56v11.45ZM22.22 0H1.77C.79 0 0 .77 0 1.72v20.56C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.72V1.72C24 .77 23.2 0 22.22 0Z" />
-      </svg>
-    );
-  }
+  useEffect(() => {
+    if (targetValue === null || !isInView || reduceMotion) return;
 
-  if (type === "facebook") {
-    return (
-      <svg aria-hidden="true" className="h-[18px] w-[18px] fill-current" viewBox="0 0 24 24">
-        <path d="M24 12.073C24 5.405 18.627 0 12 0S0 5.405 0 12.073C0 18.099 4.388 23.094 10.125 24v-8.438H7.078v-3.49h3.047V9.41c0-3.017 1.792-4.687 4.533-4.687 1.313 0 2.686.235 2.686.235v2.962h-1.514c-1.491 0-1.956.931-1.956 1.887v2.265h3.328l-.532 3.49h-2.796V24C19.612 23.094 24 18.099 24 12.073Z" />
-      </svg>
-    );
-  }
+    setCount(0);
+    const controls = animateValue(0, targetValue, {
+      duration: 1.5,
+      ease: "easeOut",
+      onUpdate: (current) => setCount(Math.round(current)),
+    });
 
-  if (type === "x") {
-    return (
-      <svg aria-hidden="true" className="h-[18px] w-[18px] fill-current" viewBox="0 0 24 24">
-        <path d="M18.901 1.153h3.68l-8.04 9.19L24 22.847h-7.406l-5.8-7.585-6.64 7.585H.474l8.6-9.83L0 1.153h7.594l5.243 6.932 6.064-6.932Zm-1.297 19.48h2.039L6.486 3.133H4.298l13.306 17.5Z" />
-      </svg>
-    );
-  }
+    return () => controls.stop();
+  }, [isInView, reduceMotion, targetValue]);
+
+  const updateSpotlight = (event: React.PointerEvent<HTMLDivElement>) => {
+    const bounds = event.currentTarget.getBoundingClientRect();
+    const x = ((event.clientX - bounds.left) / bounds.width) * 100;
+    const y = ((event.clientY - bounds.top) / bounds.height) * 100;
+    event.currentTarget.style.setProperty("--spotlight-x", `${x}%`);
+    event.currentTarget.style.setProperty("--spotlight-y", `${y}%`);
+  };
 
   return (
-    <svg aria-hidden="true" className="h-[18px] w-[18px] fill-current" viewBox="0 0 24 24">
-      <path d="M12 .5C5.649.5.5 5.649.5 12A11.5 11.5 0 0 0 8.36 22.045c.575.106.785-.25.785-.556 0-.275-.01-1.004-.016-1.971-3.182.691-3.854-1.533-3.854-1.533-.52-1.322-1.27-1.674-1.27-1.674-1.038-.71.079-.696.079-.696 1.147.08 1.75 1.178 1.75 1.178 1.019 1.748 2.672 1.243 3.323.951.104-.738.398-1.243.724-1.529-2.54-.289-5.211-1.27-5.211-5.653 0-1.248.446-2.268 1.177-3.067-.118-.289-.51-1.452.112-3.027 0 0 .96-.307 3.146 1.172A10.95 10.95 0 0 1 12 6.032c.973.004 1.954.132 2.87.387 2.184-1.479 3.143-1.172 3.143-1.172.624 1.575.232 2.738.114 3.027.733.799 1.175 1.819 1.175 3.067 0 4.394-2.675 5.361-5.223 5.645.409.352.774 1.047.774 2.111 0 1.524-.014 2.753-.014 3.126 0 .309.207.668.79.555A11.5 11.5 0 0 0 23.5 12C23.5 5.649 18.351.5 12 .5Z" />
-    </svg>
+    <motion.article
+      aria-label={`${targetValue === null ? value : `${value}${suffix}`} ${label}`}
+      className="group/stat relative h-full rounded-2xl"
+      variants={reduceMotion ? lowerFadeOnly : lowerFadeUp}
+      whileHover={reduceMotion ? undefined : { y: -6, scale: 1.02 }}
+    >
+      <motion.div
+        animate={reduceMotion ? undefined : { y: [0, -4, 0] }}
+        className="hero-stat-card relative flex h-full min-h-[112px] flex-col items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03] px-2 py-4 text-center shadow-glass backdrop-blur-xl sm:px-3"
+        onPointerMove={updateSpotlight}
+        ref={cardRef}
+        transition={
+          reduceMotion
+            ? undefined
+            : { duration: 6, ease: "easeInOut", repeat: Infinity, delay: index * 0.45 }
+        }
+      >
+        <span
+          aria-hidden="true"
+          className="hero-stat-spotlight pointer-events-none absolute inset-0 rounded-2xl opacity-0 transition-opacity duration-300 group-hover/stat:opacity-100"
+        />
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 rounded-2xl bg-gradient-to-br from-accent-cyan/20 via-accent-purple/10 to-transparent opacity-0 transition-opacity duration-300 group-hover/stat:opacity-100"
+        />
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-4 top-0 h-px bg-gradient-to-r from-transparent via-white/20 to-transparent"
+        />
+        <span className="hero-lower-gradient-text relative z-10 font-heading text-[clamp(0.72rem,2.8vw,1.5rem)] font-bold leading-tight">
+          {targetValue === null
+            ? value
+            : `${reduceMotion ? targetValue : count}${suffix}`}
+        </span>
+        <span className="relative z-10 mt-2 text-[9px] font-semibold uppercase leading-tight tracking-[0.18em] text-text-secondary sm:text-[11px] sm:tracking-[0.2em]">
+          {label}
+        </span>
+      </motion.div>
+    </motion.article>
+  );
+}
+
+function MagneticWorkButton({
+  reduceMotion,
+  onClick,
+}: {
+  reduceMotion: boolean | null;
+  onClick: () => void;
+}) {
+  const x = useMotionValue(0);
+  const y = useMotionValue(0);
+  const springX = useSpring(x, { stiffness: 180, damping: 16, mass: 0.2 });
+  const springY = useSpring(y, { stiffness: 180, damping: 16, mass: 0.2 });
+
+  const moveWithPointer = (event: React.PointerEvent<HTMLButtonElement>) => {
+    if (
+      reduceMotion ||
+      event.pointerType !== "mouse" ||
+      !window.matchMedia("(pointer: fine)").matches
+    ) {
+      return;
+    }
+
+    const bounds = event.currentTarget.getBoundingClientRect();
+    x.set(((event.clientX - bounds.left) / bounds.width - 0.5) * 12);
+    y.set(((event.clientY - bounds.top) / bounds.height - 0.5) * 12);
+  };
+
+  const resetPointer = () => {
+    x.set(0);
+    y.set(0);
+  };
+
+  return (
+    <motion.button
+      className="btn-primary hero-cta-primary hero-work-button focus-ring group relative flex h-14 min-w-[200px] items-center justify-center gap-2.5 overflow-hidden rounded-full bg-gradient-to-r from-accent-cyan to-accent-purple px-6 text-sm font-semibold text-white shadow-glow max-[479px]:w-full"
+      onClick={onClick}
+      onPointerLeave={resetPointer}
+      onPointerMove={moveWithPointer}
+      style={{ x: springX, y: springY }}
+      type="button"
+      whileHover={reduceMotion ? undefined : { scale: 1.02 }}
+      whileTap={reduceMotion ? undefined : { scale: 0.97 }}
+    >
+      <span
+        aria-hidden="true"
+        className="hero-button-shimmer pointer-events-none absolute inset-y-0 left-0 w-1/3 -translate-x-[160%] skew-x-[-18deg] bg-gradient-to-r from-transparent via-white/25 to-transparent"
+      />
+      <span className="relative z-10">View My Work</span>
+      <ArrowRight
+        aria-hidden="true"
+        className="relative z-10 h-4 w-4 transition-transform duration-200 group-hover:translate-x-1"
+      />
+    </motion.button>
+  );
+}
+
+function DownloadResumeButton({ reduceMotion }: { reduceMotion: boolean | null }) {
+  const iconVariants = {
+    rest: { y: 0 },
+    hover: reduceMotion
+      ? { y: 0 }
+      : { y: [0, 3, 0], transition: { duration: 0.8, ease: "easeInOut", repeat: Infinity } },
+  };
+
+  return (
+    <motion.a
+      className="border-gradient hero-download-border focus-ring group relative flex h-14 min-w-[200px] items-center justify-center gap-2.5 overflow-hidden rounded-full border border-white/10 bg-white/[0.03] px-6 text-sm font-semibold text-white shadow-glass backdrop-blur-xl transition-colors duration-200 hover:bg-white/[0.07] max-[479px]:w-full"
+      download={RESUME_FILE}
+      href={`/${RESUME_FILE}`}
+      initial="rest"
+      variants={{ rest: { scale: 1 }, hover: { scale: reduceMotion ? 1 : 1.02 } }}
+      whileHover="hover"
+      whileTap={reduceMotion ? undefined : { scale: 0.97 }}
+    >
+      <motion.span
+        aria-hidden="true"
+        className="relative z-10 flex h-5 w-5 items-center justify-center"
+        variants={iconVariants}
+      >
+        <Download className="h-4 w-4" />
+      </motion.span>
+      <span className="relative z-10">Download CV</span>
+    </motion.a>
   );
 }
