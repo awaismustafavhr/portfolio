@@ -503,6 +503,93 @@ textarea {
     opacity: 1;
   }
 
+  .contact-info-card {
+    transition:
+      border-color 0.3s ease,
+      background-color 0.3s ease,
+      transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .contact-info-card::before {
+    opacity: 0.4;
+    transition: opacity 0.25s ease;
+  }
+
+  .contact-info-link {
+    z-index: 15;
+  }
+
+  .contact-info-card > :not(.contact-info-link):not(button) {
+    pointer-events: none;
+  }
+
+  .contact-info-arrow {
+    transition:
+      color 0.25s ease,
+      transform 0.25s ease;
+  }
+
+  .contact-spotlight {
+    background: radial-gradient(
+      circle at var(--contact-spot-x, 50%) var(--contact-spot-y, 50%),
+      rgba(6, 182, 212, 0.14),
+      transparent 60%
+    );
+    transition: opacity 0.25s ease;
+  }
+
+  .contact-field-glow {
+    background: linear-gradient(120deg, var(--accent-cyan), var(--accent-purple));
+    filter: blur(14px);
+    opacity: 0;
+    transition: opacity 0.25s ease;
+  }
+
+  .contact-field-wrap:focus-within .contact-field-glow {
+    opacity: 0.2;
+  }
+
+  .contact-submit-shimmer {
+    transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .contact-honeypot {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .contact-submit:hover {
+      transform: translateY(-1px);
+    }
+
+    .contact-submit:hover .contact-submit-shimmer,
+    .contact-submit:focus-visible .contact-submit-shimmer {
+      transform: translateX(480%) skewX(-18deg);
+    }
+
+    .contact-info-card:hover::before,
+    .contact-info-card:focus-within::before {
+      opacity: 1;
+    }
+
+    .contact-info-card:hover .contact-spotlight,
+    .contact-info-card:focus-within .contact-spotlight {
+      opacity: 1;
+    }
+
+    .contact-info-card:hover .contact-info-arrow,
+    .contact-info-card:focus-within .contact-info-arrow {
+      color: var(--accent-cyan);
+      transform: translateX(4px);
+    }
+  }
+
   @keyframes hero-download-border-flow {
     to {
       transform: rotate(1turn);
@@ -891,6 +978,30 @@ html.lenis body {
   .hero-work-button::after,
   .hero-button-shimmer {
     transition-duration: 0.01ms !important;
+  }
+
+  .contact-info-card,
+  .contact-info-card::before,
+  .contact-info-arrow,
+  .contact-spotlight,
+  .contact-field-glow,
+  .contact-submit-shimmer {
+    transition-duration: 0.2s !important;
+  }
+
+  .contact-info-card:hover .contact-info-arrow,
+  .contact-info-card:focus-within .contact-info-arrow {
+    transform: none !important;
+  }
+
+  .contact-submit-shimmer,
+  .contact-submit .animate-spin {
+    animation: none !important;
+  }
+
+  .contact-submit:hover,
+  .contact-submit:active {
+    transform: none !important;
   }
 
   .hero-download-border::before {

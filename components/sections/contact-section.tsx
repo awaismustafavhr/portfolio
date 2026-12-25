@@ -1,85 +1,182 @@
 "use client";
 
-import { FormEvent, useRef, useState } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FocusEvent,
+  type FormEvent,
+  type PointerEvent,
+} from "react";
 import {
   ArrowRight,
+  Check,
   CheckCircle2,
+  Copy,
+  ExternalLink,
+  Linkedin,
   Loader2,
   Mail,
   MapPin,
-  MessageSquare,
   Send,
-  Sparkles,
-  XCircle,
 } from "lucide-react";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import { SectionHeading } from "./section-heading";
-import { contactDetails } from "@/data/site";
 import { cn } from "@/lib/utils";
 
-const contactIcons: Record<string, React.ReactNode> = {
-  Email: <Mail className="h-5 w-5" />,
-  Location: <MapPin className="h-5 w-5" />,
-  Availability: <Sparkles className="h-5 w-5" />,
+const ease = [0.22, 1, 0.36, 1] as const;
+const inquiryChoices = ["Job offer", "Freelance project", "Just saying hi"] as const;
+type InquiryType = (typeof inquiryChoices)[number];
+type FieldName = "name" | "email" | "message";
+type ContactValues = Record<FieldName | "company" | "inquiryType" | "website", string>;
+
+const initialValues: ContactValues = {
+  name: "",
+  email: "",
+  company: "",
+  inquiryType: inquiryChoices[0],
+  message: "",
+  website: "",
 };
+
+const fields: Array<{ name: FieldName; label: string; required: true }> = [
+  { name: "name", label: "Full Name", required: true },
+  { name: "email", label: "Email Address", required: true },
+  { name: "message", label: "Message", required: true },
+];
+
+function validateField(name: FieldName, value: string) {
+  const trimmed = value.trim();
+  if (!trimmed) {
+    return name === "email" ? "Email address is required." : `${name === "name" ? "Name" : "Message"} is required.`;
+  }
+  if (name === "name" && trimmed.length < 2) return "Name must be at least 2 characters.";
+  if (name === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+    return "Enter a valid email address.";
+  }
+  if (name === "message" && trimmed.length < 10) return "Message must be at least 10 characters.";
+  return "";
+}
 
 export function ContactSection() {
   const formRef = useRef<HTMLFormElement>(null);
-  const [contactState, setContactState] = useState<{
-    loading: boolean;
-    message: string;
-    success: boolean;
-  }>({ loading: false, message: "", success: false });
+  const [values, setValues] = useState<ContactValues>(initialValues);
+  const [errors, setErrors] = useState<Partial<Record<FieldName, string>>>({});
+  const [touched, setTouched] = useState<Partial<Record<FieldName, boolean>>>({});
+  const [status, setStatus] = useState<"idle" | "sending" | "success" | "error">("idle");
+  const [statusMessage, setStatusMessage] = useState("");
+  const [copied, setCopied] = useState(false);
+  const [finePointer, setFinePointer] = useState(false);
+  const reduceMotion = useReducedMotion();
+  const emailAddress = "awaismustafavhr@gmail.com";
+  const reveal = {
+    hidden: { opacity: 0, y: reduceMotion ? 0 : 20 },
+    visible: {
+      opacity: 1,
+      y: 0,
+      transition: { duration: reduceMotion ? 0.2 : 0.6, ease },
+    },
+  };
+  const stagger = { hidden: {}, visible: { transition: { staggerChildren: 0.1 } } };
 
-  const handleContactSubmit = async (event: FormEvent<HTMLFormElement>) => {
+  useEffect(() => {
+    const pointerQuery = window.matchMedia("(hover: hover) and (pointer: fine)");
+    const updatePointer = () => setFinePointer(pointerQuery.matches);
+    updatePointer();
+    pointerQuery.addEventListener("change", updatePointer);
+    return () => pointerQuery.removeEventListener("change", updatePointer);
+  }, []);
+
+  const updateValue = (name: keyof ContactValues, value: string) => {
+    setValues((current) => ({ ...current, [name]: value }));
+    if (name === "name" || name === "email" || name === "message") {
+      setErrors((current) => ({
+        ...current,
+        [name]: touched[name] ? validateField(name, value) : current[name],
+      }));
+    }
+    if (status !== "sending") {
+      setStatus("idle");
+      setStatusMessage("");
+    }
+  };
+
+  const handleBlur = (event: FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    const name = event.currentTarget.name as FieldName;
+    if (!fields.some((field) => field.name === name)) return;
+    setTouched((current) => ({ ...current, [name]: true }));
+    setErrors((current) => ({ ...current, [name]: validateField(name, event.currentTarget.value) }));
+  };
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!formRef.current) return;
-    const formData = new FormData(formRef.current);
+    if (status === "sending") return;
 
-    setContactState({ loading: true, message: "", success: false });
+    const nextErrors = fields.reduce<Partial<Record<FieldName, string>>>((result, field) => {
+      result[field.name] = validateField(field.name, values[field.name]);
+      return result;
+    }, {});
+    setErrors(nextErrors);
+    setTouched({ name: true, email: true, message: true });
 
-    const payload = {
-      name: String(formData.get("name") ?? ""),
-      email: String(formData.get("email") ?? ""),
-      company: String(formData.get("company") ?? ""),
-      message: String(formData.get("message") ?? ""),
-    };
+    if (Object.values(nextErrors).some(Boolean)) {
+      const firstInvalid = fields.find((field) => nextErrors[field.name]);
+      const invalidControl = formRef.current?.elements.namedItem(firstInvalid?.name ?? "name");
+      if (invalidControl instanceof HTMLElement) invalidControl.focus();
+      return;
+    }
+
+    setStatus("sending");
+    setStatusMessage("");
 
     try {
       const response = await fetch("/api/contact", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({
+          name: values.name.trim(),
+          email: values.email.trim(),
+          company: values.company.trim(),
+          inquiryType: values.inquiryType,
+          message: values.message.trim(),
+          website: values.website,
+        }),
       });
 
-      const result = (await response.json().catch(() => ({}))) as {
-        success?: boolean;
-        message?: string;
-      };
-
-      if (!response.ok) {
-        throw new Error(result.message ?? "Unable to send your message right now.");
+      const result = (await response.json()) as { success?: boolean; message?: string };
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || "We couldn't send your message. Please try again.");
       }
 
+      setValues(initialValues);
+      setErrors({});
+      setTouched({});
       formRef.current?.reset();
-      setContactState({
-        loading: false,
-        message: result.message ?? "Message sent successfully.",
-        success: true,
-      });
+      setStatus("success");
+      setStatusMessage(result.message ?? "Message sent. Thanks for getting in touch!");
     } catch (error) {
-      setContactState({
-        loading: false,
-        message:
-          error instanceof Error ? error.message : "Something went wrong. Please try again.",
-        success: false,
-      });
+      setStatus("error");
+      setStatusMessage(
+        error instanceof Error
+          ? error.message
+          : "We couldn't send your message. Please try again.",
+      );
+    }
+  };
+
+  const copyEmail = async () => {
+    try {
+      await navigator.clipboard.writeText(emailAddress);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch (error) {
+      console.error("Unable to copy the contact email.", error);
     }
   };
 
   return (
-    <section className="section-shell relative py-28 md:py-32" id="contact">
-      {/* Background elements */}
+    <section className="section-shell relative py-24 md:py-32" id="contact">
       <div className="section-grid-bg opacity-25" />
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
         <div
@@ -99,259 +196,422 @@ export function ContactSection() {
           subtitle="Have a project in mind, want to collaborate, or just want to say hello? My inbox is always open."
         />
 
-        <div className="mt-16 grid gap-8 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
-          {/* ── Left column: info ── */}
-          <div className="flex flex-col gap-5">
-            {/* Hero CTA card */}
-            <div className="border-gradient glass-panel glass-hover group relative overflow-hidden rounded-[28px] border border-white/[0.08] p-8">
-              {/* Large ambient glows */}
-              <div className="pointer-events-none absolute -right-20 -top-20 h-56 w-56 rounded-full bg-accent-cyan/12 blur-3xl transition-opacity duration-500 group-hover:opacity-100" />
-              <div className="pointer-events-none absolute -left-10 bottom-0 h-40 w-40 rounded-full bg-accent-purple/12 blur-2xl transition-opacity duration-500 group-hover:opacity-100" />
+        <motion.div
+          className="mx-auto mt-12 grid w-full max-w-[1200px] gap-6 min-[1024px]:grid-cols-[minmax(0,0.82fr)_minmax(0,1fr)] min-[1024px]:items-stretch min-[1024px]:gap-10"
+          initial="hidden"
+          variants={stagger}
+          viewport={{ once: true, amount: 0.15 }}
+          whileInView="visible"
+        >
+          <motion.div className="flex min-w-0 flex-col gap-4" variants={stagger}>
+            <motion.article
+              className="border-gradient glass-panel relative flex flex-1 flex-col overflow-hidden rounded-[28px] border border-white/10 bg-white/[0.03] p-6 shadow-glass backdrop-blur-xl sm:p-8 min-[1024px]:p-10"
+              variants={reveal}
+            >
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute -right-20 -top-20 h-56 w-56 rounded-full bg-accent-cyan/10 blur-3xl"
+              />
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute -bottom-16 -left-10 h-40 w-40 rounded-full bg-accent-purple/10 blur-3xl"
+              />
 
-              {/* Corner dots */}
-              <span className="pointer-events-none absolute left-4 top-4 h-1.5 w-1.5 rounded-full accent-gradient opacity-60" />
-              <span className="pointer-events-none absolute right-4 bottom-4 h-1.5 w-1.5 rounded-full accent-gradient opacity-40" />
-
-              <div className="relative">
-                <span className="mb-4 inline-flex items-center gap-2 rounded-full border border-accent-cyan/25 bg-accent-cyan/[0.08] px-3 py-1.5 text-[10.5px] font-bold uppercase tracking-[0.22em] text-accent-cyan">
-                  <MessageSquare className="h-3 w-3" />
-                  Open for opportunities
-                </span>
-                <h3 className="font-heading text-[26px] font-bold leading-[1.2] tracking-tight text-white sm:text-[30px] md:text-[34px]">
-                  Ready to create something{" "}
-                  <span className="text-gradient">truly exceptional</span>
-                </h3>
-                <p className="mt-4 text-[14px] leading-[1.85] text-text-secondary sm:text-[15px]">
-                  I partner with founders, teams, and ambitious brands to craft premium digital
-                  products that look refined, perform fast, and scale with confidence. Let&apos;s discuss how we can work together.
+              <span className="relative inline-flex w-fit items-center gap-2 rounded-full border border-emerald-400/25 bg-emerald-400/[0.08] px-3 py-2 text-xs font-semibold text-slate-200">
+                <span aria-hidden="true" className="relative h-2 w-2 rounded-full bg-emerald-400" />
+                Open to freelance &amp; full-time
+              </span>
+              <h3 className="relative mt-6 font-heading text-[26px] font-bold leading-[1.2] tracking-tight text-white sm:text-[30px] md:text-[34px]">
+                Ready to create something{" "}
+                <span className="text-gradient">truly exceptional</span>
+              </h3>
+              <p className="relative mt-4 text-pretty text-[15px] leading-[1.75] text-slate-300">
+                I build web apps with the MERN stack and mobile apps with Flutter. Have a role or a
+                project in mind? Tell me about it.
+              </p>
+              <div className="mt-auto flex flex-wrap items-center gap-3 border-t border-white/10 pt-6">
+                <p className="text-sm text-slate-400">
+                  Typical response: <span className="font-semibold text-slate-300">within 24 hours</span>
                 </p>
-
-                {/* Response time badge */}
-                <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-white/[0.07] pt-5">
-                  <span className="flex items-center gap-2 rounded-full border border-emerald-400/20 bg-emerald-400/[0.06] px-3 py-1.5">
-                    <span className="relative flex h-1.5 w-1.5">
-                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-40" />
-                      <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                    </span>
-                    <span className="text-[10.5px] font-bold uppercase tracking-[0.2em] text-emerald-400">
-                      Available Now
-                    </span>
-                  </span>
-                  <span className="text-[11px] text-text-muted">
-                    Typical response: <span className="font-semibold text-text-secondary">within 24 hours</span>
-                  </span>
-                </div>
               </div>
-            </div>
+            </motion.article>
 
-            {/* Contact detail cards */}
-            <div className="flex flex-col gap-3">
-              {contactDetails.map((detail) => {
-                const icon = contactIcons[detail.label] ?? <Mail className="h-5 w-5" />;
-                return (
-                  <a
-                    key={detail.label}
-                    className="border-gradient glass-panel glass-hover group/info flex items-center gap-4 rounded-[22px] border border-white/[0.08] p-5 transition-all duration-400 hover:border-accent-cyan/30 interactive-press focus-ring"
-                    href={detail.href}
-                  >
-                    {/* Icon with glow */}
-                    <div className="relative shrink-0">
-                      <div className="absolute inset-0 rounded-2xl accent-gradient opacity-30 blur-md transition-opacity duration-300 group-hover/info:opacity-50" />
-                      <div className="glass-panel-strong relative flex h-12 w-12 items-center justify-center rounded-2xl border-white/[0.1]">
-                        <div className="absolute inset-[2px] rounded-[14px] accent-gradient-animated" />
-                        <span className="relative text-white drop-shadow-sm">{icon}</span>
-                      </div>
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-[10.5px] font-bold uppercase tracking-[0.22em] text-text-muted">
-                        {detail.label}
-                      </p>
-                      <p className="mt-1 truncate text-[14px] font-semibold text-white sm:text-[15px]">
-                        {detail.value}
-                      </p>
-                    </div>
-                    <ArrowRight className="h-4 w-4 shrink-0 text-text-muted transition-all duration-400 group-hover/info:translate-x-1 group-hover/info:text-accent-cyan" />
-                  </a>
-                );
-              })}
-            </div>
-          </div>
+            <motion.div className="grid auto-rows-fr gap-4" variants={stagger}>
+              <ContactInfoCard
+                icon={Mail}
+                label="Email"
+                value={emailAddress}
+                href={`mailto:${emailAddress}`}
+                reducedMotion={reduceMotion}
+                onCopy={copyEmail}
+                copied={copied}
+                canHover={finePointer}
+              />
+              <ContactInfoCard
+                icon={MapPin}
+                label="Location"
+                value="Vehari, Pakistan"
+                reducedMotion={reduceMotion}
+              />
+              <ContactInfoCard
+                icon={Linkedin}
+                label="LinkedIn"
+                value="Connect on LinkedIn"
+                href="https://www.linkedin.com/in/muhammad-awais-mustafa-224956319/"
+                external
+                reducedMotion={reduceMotion}
+                canHover={finePointer}
+              />
+            </motion.div>
+          </motion.div>
 
-          {/* ── Right column: form ── */}
-          <form
+          <motion.form
             ref={formRef}
-            className="border-gradient glass-panel glass-hover group/form relative overflow-hidden rounded-[28px] border border-white/[0.08] p-8 md:p-10"
-            onSubmit={handleContactSubmit}
+            className="border-gradient glass-panel relative overflow-hidden rounded-[28px] border border-white/10 bg-white/[0.03] p-6 shadow-glass backdrop-blur-xl sm:p-8 min-[1024px]:p-10"
+            onSubmit={handleSubmit}
+            noValidate
+            variants={reveal}
           >
-            {/* Form ambient glows */}
-            <div className="pointer-events-none absolute -right-20 -bottom-20 h-60 w-60 rounded-full bg-accent-purple/10 blur-3xl transition-opacity duration-500 group-hover/form:opacity-100" />
-            <div className="pointer-events-none absolute -left-16 top-8 h-44 w-44 rounded-full bg-accent-cyan/[0.08] blur-2xl transition-opacity duration-500 group-hover/form:opacity-100" />
-
-            {/* Corner dots */}
-            <span className="pointer-events-none absolute left-4 top-4 h-1.5 w-1.5 rounded-full accent-gradient opacity-60" />
-            <span className="pointer-events-none absolute right-4 top-4 h-1.5 w-1.5 rounded-full accent-gradient opacity-30" />
-            <span className="pointer-events-none absolute bottom-4 right-4 h-1.5 w-1.5 rounded-full accent-gradient opacity-40" />
-
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute -bottom-20 -right-20 h-64 w-64 rounded-full bg-accent-purple/10 blur-3xl"
+            />
             <div className="relative">
-              {/* Form header */}
-              <div className="mb-7 flex items-start justify-between gap-4">
-                <div>
-                  <span className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 text-[10.5px] font-bold uppercase tracking-[0.2em] text-text-muted">
-                    <Send className="h-3 w-3 text-accent-cyan" />
-                    Contact Form
-                  </span>
-                  <h4 className="font-heading text-[22px] font-bold tracking-tight text-white sm:text-[24px]">
-                    Send a Message
-                  </h4>
-                </div>
-                <span className="hidden flex-col items-end text-right sm:flex">
-                  <span className="text-[10px] font-bold uppercase tracking-widest text-text-muted">Fast &amp; Secure</span>
-                  <span className="mt-1 text-[11px] text-text-secondary">Encrypted submission</span>
+              <div className="mb-7">
+                <span className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-2 text-xs font-semibold text-slate-300">
+                  <Send aria-hidden="true" className="h-4 w-4 text-accent-cyan" />
+                  Contact Form
                 </span>
+                <h4 className="font-heading text-2xl font-bold tracking-tight text-white">
+                  Send a Message
+                </h4>
               </div>
 
-              <div className="grid gap-5 md:grid-cols-2">
-                <FormField label="Full Name" name="name" placeholder="Your full name" />
-                <FormField
+              <div className="grid gap-5 min-[640px]:grid-cols-2">
+                <ContactField
+                  label="Full Name"
+                  name="name"
+                  value={values.name}
+                  placeholder="Your full name"
+                  autoComplete="name"
+                  error={errors.name}
+                  onChange={(value) => updateValue("name", value)}
+                  onBlur={handleBlur}
+                />
+                <ContactField
                   label="Email Address"
                   name="email"
-                  placeholder="you@example.com"
                   type="email"
+                  value={values.email}
+                  placeholder="you@example.com"
+                  autoComplete="email"
+                  error={errors.email}
+                  onChange={(value) => updateValue("email", value)}
+                  onBlur={handleBlur}
                 />
               </div>
+
               <div className="mt-5">
-                <FormField
-                  label="Company / Brand"
+                <ContactField
+                  label="Company / Brand (optional)"
                   name="company"
-                  placeholder="Company or project name (optional)"
+                  value={values.company}
+                  placeholder="Company or project name"
+                  autoComplete="organization"
+                  required={false}
+                  error=""
+                  onChange={(value) => updateValue("company", value)}
                 />
               </div>
+
+              <fieldset className="mt-5">
+                <legend className="mb-2 block text-xs font-semibold text-slate-400">
+                  What&apos;s this about?
+                </legend>
+                <div className="flex flex-wrap gap-2">
+                  {inquiryChoices.map((choice) => (
+                    <label className="cursor-pointer" key={choice}>
+                      <input
+                        checked={values.inquiryType === choice}
+                        className="peer sr-only"
+                        name="inquiryType"
+                        onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                          updateValue("inquiryType", event.target.value as InquiryType)
+                        }
+                        type="radio"
+                        value={choice}
+                      />
+                      <span className="inline-flex min-h-10 items-center rounded-full border border-white/10 bg-white/[0.03] px-4 text-sm text-slate-300 transition-colors peer-checked:border-accent-cyan/50 peer-checked:bg-accent-cyan/10 peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-accent-cyan/70">
+                        {choice}
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+
               <div className="mt-5">
-                <FormField
+                <ContactField
                   label="Message"
-                  multiline
                   name="message"
-                  placeholder="Tell me about your project, timeline, budget and goals..."
+                  value={values.message}
+                  placeholder={messagePlaceholder(values.inquiryType)}
+                  multiline
+                  autoComplete="off"
+                  required
+                  error={errors.message}
+                  onChange={(value) => updateValue("message", value)}
+                  onBlur={handleBlur}
+                />
+              </div>
+
+              <div className="contact-honeypot" aria-hidden="true">
+                <label htmlFor="contact-website">Leave this field empty</label>
+                <input
+                  autoComplete="off"
+                  id="contact-website"
+                  name="website"
+                  onChange={(event) => updateValue("website", event.target.value)}
+                  tabIndex={-1}
+                  value={values.website}
                 />
               </div>
 
               <button
-                className="btn-primary glow-ring-strong mt-6 inline-flex w-full items-center justify-center gap-2.5 overflow-hidden rounded-[20px] accent-gradient-animated px-6 py-4 text-[13.5px] font-bold text-white interactive-press focus-ring disabled:cursor-not-allowed disabled:opacity-70"
-                disabled={contactState.loading}
+                className="contact-submit btn-primary focus-ring group/submit relative mt-6 inline-flex h-14 w-full items-center justify-center gap-2.5 overflow-hidden rounded-2xl bg-gradient-to-r from-accent-purple to-accent-cyan px-6 text-base font-semibold text-white shadow-glow transition-transform active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70"
+                disabled={status === "sending"}
                 type="submit"
               >
-                <span className="relative z-10 flex items-center gap-2.5">
-                  {contactState.loading ? (
+                <span aria-hidden="true" className="contact-submit-shimmer pointer-events-none absolute inset-y-0 left-0 w-1/3 -translate-x-[160%] skew-x-[-18deg] bg-gradient-to-r from-transparent via-white/25 to-transparent" />
+                <span className="relative z-10 inline-flex items-center justify-center gap-2.5">
+                  {status === "sending" ? (
                     <>
-                      <Loader2 className="h-4.5 w-4.5 animate-spin" />
-                      Sending your message...
+                      <Loader2 aria-hidden="true" className="h-5 w-5 animate-spin" />
+                      Sending...
+                    </>
+                  ) : status === "success" ? (
+                    <>
+                      <Check aria-hidden="true" className="h-5 w-5" />
+                      Message sent
                     </>
                   ) : (
                     <>
                       Send Message
-                      <Send className="h-4.5 w-4.5 transition-transform duration-300 group-hover/form:translate-x-0.5 group-hover/form:-translate-y-0.5" />
+                      <Send aria-hidden="true" className="h-5 w-5" />
                     </>
                   )}
                 </span>
               </button>
 
-              {contactState.message ? (
-                <motion.div
-                  initial={{ opacity: 0, y: 8, height: 0 }}
-                  animate={{ opacity: 1, y: 0, height: "auto" }}
-                  transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-                  className={cn(
-                    "mt-5 flex items-start gap-3 rounded-[18px] border p-5",
-                    contactState.success
-                      ? "border-emerald-400/25 bg-emerald-400/[0.08]"
-                      : "border-rose-400/25 bg-rose-400/[0.08]",
-                  )}
-                >
-                  <span
-                    className={cn(
-                      "flex h-9 w-9 shrink-0 items-center justify-center rounded-xl",
-                      contactState.success
-                        ? "border border-emerald-400/25 bg-emerald-400/10 text-emerald-400"
-                        : "border border-rose-400/25 bg-rose-400/10 text-rose-400",
-                    )}
-                  >
-                    {contactState.success ? (
-                      <CheckCircle2 className="h-5 w-5" />
-                    ) : (
-                      <XCircle className="h-5 w-5" />
-                    )}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p
-                      className={cn(
-                        "text-[13.5px] font-semibold sm:text-[14px]",
-                        contactState.success ? "text-emerald-400" : "text-rose-400",
-                      )}
-                    >
-                      {contactState.success ? "All set!" : "Oops!"}
-                    </p>
-                    <p
-                      className={cn(
-                        "mt-1 text-[13px] leading-[1.65]",
-                        contactState.success ? "text-emerald-400/80" : "text-rose-400/80",
-                      )}
-                    >
-                      {contactState.message}
-                    </p>
-                  </div>
-                </motion.div>
-              ) : null}
+              <p
+                aria-live="polite"
+                className={cn(
+                  "mt-3 min-h-10 text-sm leading-5",
+                  status === "success" ? "text-emerald-300" : status === "error" ? "text-rose-300" : "text-transparent",
+                )}
+              >
+                {statusMessage || " "}
+                {status === "error" ? (
+                  <>
+                    {" "}
+                    <a className="font-medium text-rose-200 underline underline-offset-2" href={`mailto:${emailAddress}`}>
+                      Email me
+                    </a>
+                  </>
+                ) : null}
+              </p>
 
-              {/* Privacy note */}
-              <p className="mt-5 flex items-start gap-2 text-[11px] leading-relaxed text-text-muted">
-                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent-cyan/70" />
-                Your information is kept completely private and will never be shared with third parties.
+              <p className="mt-2 flex items-center gap-2 text-sm text-slate-400">
+                <CheckCircle2 aria-hidden="true" className="h-4 w-4 shrink-0 text-accent-cyan" />
+                I&apos;ll only use your details to reply to you.
               </p>
             </div>
-          </form>
-        </div>
+          </motion.form>
+        </motion.div>
       </div>
     </section>
   );
 }
 
-function FormField({
+function messagePlaceholder(choice: string) {
+  if (choice === "Job offer") return "Tell me about the role, team and next steps...";
+  if (choice === "Freelance project") return "Tell me about the project, timeline and goals...";
+  return "Write your message here...";
+}
+
+function ContactField({
   label,
   name,
+  value,
   placeholder,
   type = "text",
   multiline = false,
+  autoComplete,
+  required = true,
+  error,
+  onChange,
+  onBlur,
 }: {
   label: string;
   name: string;
+  value: string;
   placeholder: string;
   type?: string;
   multiline?: boolean;
+  autoComplete: string;
+  required?: boolean;
+  error: string | undefined;
+  onChange: (value: string) => void;
+  onBlur?: (event: FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => void;
 }) {
+  const errorId = `${name}-error`;
   const inputClass =
-    "peer w-full rounded-[16px] border border-white/[0.09] bg-white/[0.035] px-[18px] py-3.5 text-[14px] leading-relaxed text-white placeholder:text-text-muted/80 outline-none transition-all duration-300 focus:border-accent-cyan/60 focus:bg-white/[0.05] focus:shadow-[0_0_0_4px_rgba(6,182,212,0.08)] hover:border-white/[0.18] focus-ring";
+    "contact-input w-full rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3.5 text-base leading-6 text-white placeholder:text-slate-400 outline-none focus:border-accent-cyan/60 focus:ring-2 focus:ring-accent-cyan/20";
 
   return (
-    <label className="group/fld block">
-      <span className="mb-2 block text-[10.5px] font-bold uppercase tracking-[0.18em] text-text-muted transition-colors duration-300 group-focus-within/fld:text-accent-cyan">
-        {label}
-      </span>
+    <label className="block min-w-0">
+      <span className="mb-2 block text-xs font-semibold text-slate-400">{label}</span>
       {multiline ? (
-        <textarea
-          className={cn(inputClass, "min-h-[150px] resize-y py-3")}
-          name={name}
-          placeholder={placeholder}
-          required
-        />
+        <div className="contact-field-wrap relative">
+          <span aria-hidden="true" className="contact-field-glow pointer-events-none absolute -inset-1 rounded-[18px] opacity-0" />
+          <textarea
+            aria-describedby={error ? errorId : undefined}
+            aria-invalid={Boolean(error)}
+            className={cn(inputClass, "relative z-10 min-h-36 resize-none")}
+            name={name}
+            onBlur={onBlur}
+            onChange={(event) => onChange(event.target.value)}
+            placeholder={placeholder}
+            required={required}
+            value={value}
+          />
+        </div>
       ) : (
-        <input
-          className={inputClass}
-          name={name}
-          placeholder={placeholder}
-          required
-          type={type}
-        />
+        <div className="contact-field-wrap relative">
+          <span aria-hidden="true" className="contact-field-glow pointer-events-none absolute -inset-1 rounded-[18px] opacity-0" />
+          <input
+            aria-describedby={error ? errorId : undefined}
+            aria-invalid={Boolean(error)}
+            autoComplete={autoComplete}
+            className={cn(inputClass, "relative z-10")}
+            name={name}
+            onBlur={onBlur}
+            onChange={(event) => onChange(event.target.value)}
+            placeholder={placeholder}
+            required={required}
+            type={type}
+            value={value}
+          />
+        </div>
       )}
+      <span className="mt-1 block min-h-5 text-xs leading-5 text-rose-300" id={errorId}>
+        {error || " "}
+      </span>
     </label>
+  );
+}
+
+function ContactInfoCard({
+  icon: Icon,
+  label,
+  value,
+  href,
+  external = false,
+  reducedMotion,
+  copied = false,
+  onCopy,
+  canHover = false,
+}: {
+  icon: typeof Mail;
+  label: string;
+  value: string;
+  href?: string;
+  external?: boolean;
+  reducedMotion: boolean | null;
+  copied?: boolean;
+  onCopy?: () => void;
+  canHover?: boolean;
+}) {
+  const frameRef = useRef<number | null>(null);
+  const pointerRef = useRef({ x: "50%", y: "50%" });
+  useEffect(
+    () => () => {
+      if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
+    },
+    [],
+  );
+
+  const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    if (!canHover || event.pointerType !== "mouse") return;
+    const card = event.currentTarget;
+    const bounds = card.getBoundingClientRect();
+    pointerRef.current = {
+      x: `${((event.clientX - bounds.left) / bounds.width) * 100}%`,
+      y: `${((event.clientY - bounds.top) / bounds.height) * 100}%`,
+    };
+    if (frameRef.current !== null) return;
+    frameRef.current = requestAnimationFrame(() => {
+      card.style.setProperty("--contact-spot-x", pointerRef.current.x);
+      card.style.setProperty("--contact-spot-y", pointerRef.current.y);
+      frameRef.current = null;
+    });
+  };
+
+  const content = (
+    <>
+      <span aria-hidden="true" className="contact-spotlight pointer-events-none absolute inset-0 opacity-0" />
+      <span className="relative z-10 flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-accent-cyan to-accent-purple text-white shadow-md">
+        <Icon aria-hidden="true" className="h-5 w-5" />
+      </span>
+      <span className="relative z-10 min-w-0 flex-1">
+        <span className="block text-xs font-semibold text-slate-400">{label}</span>
+        <span className="mt-1 block break-words text-sm font-semibold text-white sm:text-base">
+          {value}
+        </span>
+      </span>
+      {href ? (
+        <ArrowRight
+          aria-hidden="true"
+          className="contact-info-arrow relative z-10 h-4 w-4 shrink-0 text-slate-400"
+        />
+      ) : null}
+    </>
+  );
+
+  return (
+    <motion.div
+      className="contact-info-card border-gradient glass-panel group/info relative flex h-full min-h-[92px] items-center gap-4 overflow-hidden rounded-[22px] border border-white/10 bg-white/[0.03] p-5 shadow-glass"
+      onPointerMove={handlePointerMove}
+      variants={{
+        hidden: { opacity: 0, y: reducedMotion ? 0 : 16 },
+        visible: { opacity: 1, y: 0, transition: { duration: reducedMotion ? 0.2 : 0.5, ease } },
+      }}
+      whileHover={canHover && !reducedMotion ? { y: -4 } : undefined}
+      whileTap={!canHover && !reducedMotion ? { scale: 0.98 } : undefined}
+    >
+      {href ? (
+        <a
+          aria-label={`${label}: ${value}${external ? " (opens in a new tab)" : ""}`}
+          className="contact-info-link focus-ring absolute inset-0 z-10 rounded-[22px]"
+          href={href}
+          rel={external ? "noopener noreferrer" : undefined}
+          target={external ? "_blank" : undefined}
+        >
+          <span className="sr-only">{value}</span>
+        </a>
+      ) : null}
+      {content}
+      {onCopy ? (
+        <button
+          aria-label={copied ? "Email copied" : "Copy email address"}
+          className="focus-ring relative z-20 inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.06] px-2 text-slate-300 hover:bg-white/10 hover:text-white"
+          onClick={onCopy}
+          type="button"
+        >
+          {copied ? <Check aria-hidden="true" className="h-4 w-4" /> : <Copy aria-hidden="true" className="h-4 w-4" />}
+          {copied ? <span className="text-xs font-medium">Copied</span> : <span className="sr-only">Copy email</span>}
+        </button>
+      ) : null}
+      {external ? <ExternalLink aria-hidden="true" className="relative z-10 h-4 w-4 shrink-0 text-slate-400" /> : null}
+    </motion.div>
   );
 }

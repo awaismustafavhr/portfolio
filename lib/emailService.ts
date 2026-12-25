@@ -15,6 +15,7 @@ export interface ContactEmailPayload {
   senderName: string;
   senderEmail: string;
   company?: string;
+  inquiryType: string;
   message: string;
 }
 
@@ -94,7 +95,7 @@ export async function verifySmtpConnection(): Promise<EmailResult> {
 export async function sendContactEmail(
   payload: ContactEmailPayload,
 ): Promise<EmailResult> {
-  const { senderName, senderEmail, company, message } = payload;
+  const { senderName, senderEmail, company, inquiryType, message } = payload;
 
   try {
     const config = getSmtpConfig();
@@ -108,8 +109,8 @@ export async function sendContactEmail(
       replyTo: `"${senderName}" <${senderEmail}>`,
       to: config.toEmail,
       subject: `Portfolio inquiry from ${senderName}`,
-      text: buildPlainText({ senderName, senderEmail, company, message }),
-      html: buildHtml({ senderName, senderEmail, company, message }),
+      text: buildPlainText({ senderName, senderEmail, company, inquiryType, message }),
+      html: buildHtml({ senderName, senderEmail, company, inquiryType, message }),
     });
 
     return { success: true };
@@ -149,6 +150,7 @@ function buildPlainText(p: ContactEmailPayload): string {
     `Name:    ${p.senderName}`,
     `Email:   ${p.senderEmail}`,
     `Company: ${p.company || "Not provided"}`,
+    `About:   ${p.inquiryType}`,
     "",
     "Message:",
     p.message,
@@ -168,6 +170,7 @@ function buildHtml(p: ContactEmailPayload): string {
   const name = esc(p.senderName);
   const email = esc(p.senderEmail);
   const company = esc(p.company || "Not provided");
+  const inquiryType = esc(p.inquiryType);
   const msg = esc(p.message).replace(/\n/g, "<br/>");
 
   return `<!DOCTYPE html>
@@ -214,6 +217,13 @@ function buildHtml(p: ContactEmailPayload): string {
                   <span style="font-size:11px;font-weight:700;text-transform:uppercase;
                                letter-spacing:0.1em;color:#64748b;">Company</span><br/>
                   <span style="font-size:15px;color:#0f172a;">${company}</span>
+                </td>
+              </tr>
+              <tr>
+                <td style="padding:14px 0;border-bottom:1px solid #f1f5f9;">
+                  <span style="font-size:11px;font-weight:700;text-transform:uppercase;
+                               letter-spacing:0.1em;color:#64748b;">What's this about?</span><br/>
+                  <span style="font-size:15px;color:#0f172a;">${inquiryType}</span>
                 </td>
               </tr>
               <tr>

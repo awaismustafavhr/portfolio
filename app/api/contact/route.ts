@@ -63,12 +63,19 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   const rawName    = typeof body.name    === "string" ? body.name    : "";
   const rawEmail   = typeof body.email   === "string" ? body.email   : "";
   const rawCompany = typeof body.company === "string" ? body.company : "";
+  const rawInquiryType = typeof body.inquiryType === "string" ? body.inquiryType : "";
   const rawMessage = typeof body.message === "string" ? body.message : "";
+  const website = typeof body.website === "string" ? body.website : "";
+
+  if (website.trim()) {
+    return ok("Thanks for reaching out! I'll get back to you within 24 hours.");
+  }
 
   /* 4 ── Sanitize (strip header-injection characters) ───────────────────── */
   const name    = stripNewlines(rawName).slice(0, 120);
   const email   = stripNewlines(rawEmail).slice(0, 254);
   const company = stripNewlines(rawCompany).slice(0, 120);
+  const inquiryType = stripNewlines(rawInquiryType).slice(0, 40);
   const message = rawMessage.replace(/[\r]/g, "").trim().slice(0, 5_000);
 
   /* 5 ── Server-side validation ─────────────────────────────────────────── */
@@ -80,12 +87,16 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
   if (!message)          return err("Message is required.");
   if (message.length < 10) return err("Message must be at least 10 characters.");
+  if (!["Job offer", "Freelance project", "Just saying hi"].includes(inquiryType)) {
+    return err("Please choose what your message is about.");
+  }
 
   /* 6 ── Send via SMTP service ──────────────────────────────────────────── */
   const result = await sendContactEmail({
     senderName:  name,
     senderEmail: email,
     company:     company || undefined,
+    inquiryType,
     message,
   });
 
