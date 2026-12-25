@@ -187,7 +187,7 @@ portfolio/
 │   └── utils.ts
 ├── public/
 │   ├── images/
-│   └── awais-mustafa-resume.pdf
+│   └── Awais_Mustafa_Resume.pdf
 ├── package.json
 ├── tailwind.config.ts
 └── tsconfig.json
@@ -279,13 +279,13 @@ To use your real portrait:
 
 ## Resume File
 
-The resume download button points to:
+The resume download buttons point to:
 
 ```text
-public/awais-mustafa-resume.pdf
+public/Awais_Mustafa_Resume.pdf
 ```
 
-Replace this file with your real CV to make the download button work with your own resume.
+Replace this file with your current CV to update both download buttons.
 
 ## Performance and Motion Improvements
 
