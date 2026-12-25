@@ -7,7 +7,7 @@ export type EducationItem = {
   range: string;
   grade: string;
   highlights: string[];
-  skills: string[];
+  coursework: string[];
 };
 
 export const education: EducationItem[] = [
@@ -20,10 +20,17 @@ export const education: EducationItem[] = [
     range: "2022 – 2026",
     grade: "2.85 / 4 GPA",
     highlights: [
-      "Relevant coursework: OOP, Data Structures, Database Systems, Software Design & Analysis, Web Programming, Data Science, Information Security.",
       "Built a final-year project — an Online Blood Donation Request Portal — using React.js, Node.js, and MongoDB with role-based access control.",
       "Developed strong problem-solving skills through practical assignments and team-based software engineering projects.",
     ],
-    skills: ["OOP", "Data Structures", "Web Programming", "Database Systems", "Data Science", "Information Security"],
+    coursework: [
+      "OOP",
+      "Data Structures",
+      "Database Systems",
+      "Software Design & Analysis",
+      "Web Programming",
+      "Data Science",
+      "Information Security",
+    ],
   },
 ];

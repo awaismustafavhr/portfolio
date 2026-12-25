@@ -8,7 +8,7 @@ import { SkillsSection } from "@/components/sections/skills-section";
 import { ProjectsSection } from "@/components/sections/projects-section";
 import { ExperienceSection } from "@/components/sections/experience-section";
 import { EducationSection } from "@/components/sections/education-section";
-import { TestimonialsSection } from "@/components/sections/testimonials-section";
+import { CertificatesSection } from "@/components/sections/certificates-section";
 import { ContactSection } from "@/components/sections/contact-section";
 import { Footer } from "@/components/sections/footer";
 import { ProjectModal } from "@/components/ui/project-modal";
@@ -117,7 +117,7 @@ export function PortfolioPage() {
         <ProjectsSection onSelectProject={setSelectedProject} />
         <ExperienceSection />
         <EducationSection />
-        <TestimonialsSection />
+        <CertificatesSection />
         <ContactSection />
         <Footer />
       </div>

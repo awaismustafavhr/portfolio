@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { Inter, Space_Grotesk } from "next/font/google";
 import { SmoothScrollProvider } from "@/components/ui/smooth-scroll-provider";
-import { InitialLoader } from "@/components/ui/initial-loader";
 import "./globals.css";
 
 const inter = Inter({
@@ -34,7 +33,6 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="en" className="dark">
       <body className={`${inter.variable} ${spaceGrotesk.variable} bg-background font-body text-text-primary antialiased`}>
         <SmoothScrollProvider>
-          <InitialLoader />
           {children}
         </SmoothScrollProvider>
       </body>

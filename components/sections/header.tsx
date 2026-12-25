@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Menu, X } from "lucide-react";
 import { navLinks } from "@/data/site";
@@ -18,6 +17,8 @@ export function Header({ activeSection, onNavClick }: HeaderProps) {
   const [navbarSolid, setNavbarSolid] = useState(false);
   const [navProgress, setNavProgress] = useState(0);
   const { scrollTo, lenis } = useSmoothScroll();
+  const menuToggleRef = useRef<HTMLButtonElement | null>(null);
+  const mobileMenuRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     let isCurrentlySolid = window.scrollY > 40;
@@ -64,6 +65,7 @@ export function Header({ activeSection, onNavClick }: HeaderProps) {
 
   const handleNavClick = (id: string) => {
     setMobileMenuOpen(false);
+    if (mobileMenuOpen) menuToggleRef.current?.focus();
     if (onNavClick) {
       onNavClick(id);
     }
@@ -83,6 +85,45 @@ export function Header({ activeSection, onNavClick }: HeaderProps) {
       }
     }
   };
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+
+    const panel = mobileMenuRef.current;
+    if (!panel) return;
+
+    const focusableElements = Array.from(
+      panel.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
+      ),
+    );
+    focusableElements[0]?.focus();
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setMobileMenuOpen(false);
+        lenis?.start();
+        menuToggleRef.current?.focus();
+        return;
+      }
+
+      if (event.key !== "Tab" || focusableElements.length === 0) return;
+
+      const first = focusableElements[0];
+      const last = focusableElements[focusableElements.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [mobileMenuOpen, lenis]);
 
   return (
     <>
@@ -126,13 +167,14 @@ export function Header({ activeSection, onNavClick }: HeaderProps) {
           </button>
 
           {/* Desktop nav (centered floating pill) */}
-          <nav className="hidden flex-1 items-center justify-center md:flex">
+          <nav aria-label="Main navigation" className="hidden flex-1 items-center justify-center lg:flex">
             <div className="glass-panel inline-flex items-center gap-0.5 rounded-full border border-white/[0.1] bg-white/[0.03] p-1 backdrop-blur-xl shadow-[0_4px_24px_-8px_rgba(0,0,0,0.4),inset_0_1px_0_rgba(255,255,255,0.06)]">
               {navLinks.map((link) => {
                 const isActive = activeSection === link.id;
 
                 return (
                   <button
+                    aria-current={isActive ? "page" : undefined}
                     key={link.id}
                     className={cn(
                       "relative rounded-full px-[14px] py-[7px] text-[13px] font-medium transition-colors duration-200 focus-ring",
@@ -165,9 +207,12 @@ export function Header({ activeSection, onNavClick }: HeaderProps) {
 
           {/* Mobile menu toggle */}
           <button
-            aria-label="Open navigation menu"
-            className="glass-panel inline-flex h-11 w-11 items-center justify-center rounded-full border-white/[0.1] interactive-press focus-ring md:hidden"
-            onClick={() => toggleMobileMenu(true)}
+            aria-controls="mobile-navigation"
+            aria-expanded={mobileMenuOpen}
+            aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
+            className="glass-panel inline-flex h-11 w-11 items-center justify-center rounded-full border-white/[0.1] interactive-press focus-ring lg:hidden"
+            onClick={() => toggleMobileMenu(!mobileMenuOpen)}
+            ref={menuToggleRef}
             type="button"
           >
             <Menu className="h-[18px] w-[18px] text-white" />
@@ -179,15 +224,23 @@ export function Header({ activeSection, onNavClick }: HeaderProps) {
         {mobileMenuOpen ? (
           <motion.aside
             animate={{ opacity: 1 }}
-            className="fixed inset-0 z-[110] md:hidden"
+            aria-label="Mobile navigation"
+            aria-modal="true"
+            className="fixed inset-0 z-[110] lg:hidden"
             exit={{ opacity: 0 }}
             initial={{ opacity: 0 }}
+            id="mobile-navigation"
+            ref={mobileMenuRef}
+            role="dialog"
             transition={{ duration: 0.25 }}
           >
             {/* Backdrop */}
             <motion.div
               className="absolute inset-0 bg-black/70 backdrop-blur-xl"
-              onClick={() => toggleMobileMenu(false)}
+              onClick={() => {
+                toggleMobileMenu(false);
+                menuToggleRef.current?.focus();
+              }}
             />
             {/* Panel */}
             <motion.div
@@ -211,7 +264,10 @@ export function Header({ activeSection, onNavClick }: HeaderProps) {
                 <button
                   aria-label="Close navigation menu"
                   className="glass-panel inline-flex h-11 w-11 items-center justify-center rounded-xl border-white/[0.1] interactive-press focus-ring"
-                  onClick={() => toggleMobileMenu(false)}
+                  onClick={() => {
+                    toggleMobileMenu(false);
+                    menuToggleRef.current?.focus();
+                  }}
                   type="button"
                 >
                   <X className="h-[18px] w-[18px] text-white" />
@@ -225,6 +281,7 @@ export function Header({ activeSection, onNavClick }: HeaderProps) {
                     const isActive = activeSection === link.id;
                     return (
                       <button
+                        aria-current={isActive ? "page" : undefined}
                         key={link.id}
                         className={cn(
                           "group flex w-full items-center justify-between rounded-2xl px-4 py-3.5 text-left transition-all duration-300 interactive-press",

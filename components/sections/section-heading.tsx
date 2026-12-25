@@ -1,23 +1,28 @@
 "use client";
 
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 
 type SectionHeadingProps = {
   eyebrow: string;
   title: string;
   subtitle?: string;
+  reduceMotion?: boolean;
 };
 
 export function SectionHeading({
   eyebrow,
   title,
   subtitle,
+  reduceMotion,
 }: SectionHeadingProps) {
+  const systemReduceMotion = useReducedMotion();
+  const shouldReduceMotion = reduceMotion ?? Boolean(systemReduceMotion);
+
   return (
     <motion.div
       className="mx-auto max-w-3xl text-center"
-      initial={{ opacity: 0, y: 28 }}
-      transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
+      initial={{ opacity: 0, y: shouldReduceMotion ? 0 : 28 }}
+      transition={{ duration: shouldReduceMotion ? 0.2 : 0.65, ease: [0.22, 1, 0.36, 1] }}
       viewport={{ once: true, amount: 0.5 }}
       whileInView={{ opacity: 1, y: 0 }}
     >

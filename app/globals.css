@@ -1083,3 +1083,34 @@ html.lenis body {
 .group\/soc:hover .social-icon-wrap {
   color: var(--brand-color) !important;
 }
+
+.timeline-card {
+  isolation: isolate;
+  transition: border-color 0.3s ease;
+}
+
+.timeline-spotlight {
+  z-index: 0;
+  background: radial-gradient(
+    circle at var(--spot-x, 50%) var(--spot-y, 50%),
+    rgba(6, 182, 212, 0.13),
+    transparent 58%
+  );
+  transition: opacity 0.25s ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .timeline-card:hover .timeline-spotlight {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .timeline-spotlight {
+    transition: opacity 0.2s ease;
+  }
+
+  .timeline-spotlight {
+    display: none;
+  }
+}

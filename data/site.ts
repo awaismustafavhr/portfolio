@@ -7,7 +7,7 @@ export const navLinks = [
   { label: "Projects", href: "#projects", id: "projects" },
   { label: "Experience", href: "#experience", id: "experience" },
   { label: "Education", href: "#education", id: "education" },
-  { label: "Testimonials", href: "#testimonials", id: "testimonials" },
+  { label: "Certificates", href: "#certificates", id: "certificates" },
   { label: "Contact", href: "#contact", id: "contact" },
 ] as const;
 
@@ -80,23 +80,28 @@ export const contactDetails = [
   },
 ] as const;
 
-export const certifications = [
+export type Certification = {
+  issuer: string;
+  title: string;
+  date: string;
+  image?: string;
+  verifyUrl?: string;
+};
+
+export const certifications: Certification[] = [
   {
-    platform: "Coursera",
+    issuer: "Coursera",
     title: "Full Stack Web Development",
     date: "Issued Jan 2026",
-    link: "https://coursera.org",
   },
   {
-    platform: "Udemy",
+    issuer: "Udemy",
     title: "MERN Stack Bootcamp",
     date: "Issued Aug 2025",
-    link: "https://udemy.com",
   },
   {
-    platform: "FreeCodeCamp",
+    issuer: "FreeCodeCamp",
     title: "JavaScript Algorithms and Data Structures",
     date: "Issued May 2025",
-    link: "https://freecodecamp.org",
   },
-] as const;
+];
