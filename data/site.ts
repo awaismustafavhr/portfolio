@@ -84,7 +84,7 @@ export type Certification = {
   issuer: string;
   title: string;
   date: string;
-  image?: string;
+  dateTime: string;
   verifyUrl?: string;
 };
 
@@ -93,15 +93,18 @@ export const certifications: Certification[] = [
     issuer: "Coursera",
     title: "Full Stack Web Development",
     date: "Issued Jan 2026",
+    dateTime: "2026-01",
   },
   {
     issuer: "Udemy",
     title: "MERN Stack Bootcamp",
     date: "Issued Aug 2025",
+    dateTime: "2025-08",
   },
   {
-    issuer: "FreeCodeCamp",
+    issuer: "freeCodeCamp",
     title: "JavaScript Algorithms and Data Structures",
     date: "Issued May 2025",
+    dateTime: "2025-05",
   },
 ];
