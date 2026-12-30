@@ -25,8 +25,7 @@ export function ProjectsSection({ onSelectProject }: ProjectsSectionProps) {
   const rafRef = useRef<number | null>(null);
   const lastFrameTimeRef = useRef<number | null>(null);
   const maxSpeedRef = useRef(100); // Tweak cursor-guided slide speed (px/s).
-  const autoplaySpeedRef = useRef(28); // Tweak idle slide speed (px/s).
-  const autoDirectionRef = useRef(1); // 1 = right, -1 = left
+  const startScrollLoopRef = useRef<(() => void) | null>(null);
 
   const beginManualPause = (ms = 900) => {
     manualPauseUntilRef.current = Date.now() + ms;
@@ -60,16 +59,19 @@ export function ProjectsSection({ onSelectProject }: ProjectsSectionProps) {
       if (event.pointerType !== "mouse" || reducedMotionRef.current) return;
       cursorInsideRef.current = true;
       targetVelocityRef.current = toVelocityFromClientX(event.clientX);
+      if (targetVelocityRef.current !== 0) startScrollLoopRef.current?.();
     };
 
     const onPointerMove = (event: PointerEvent) => {
       if (!cursorInsideRef.current || event.pointerType !== "mouse" || reducedMotionRef.current) return;
       targetVelocityRef.current = toVelocityFromClientX(event.clientX);
+      if (targetVelocityRef.current !== 0) startScrollLoopRef.current?.();
     };
 
     const onPointerLeave = () => {
       cursorInsideRef.current = false;
       targetVelocityRef.current = 0;
+      if (currentVelocityRef.current !== 0) startScrollLoopRef.current?.();
     };
 
     const onPointerDown = () => {
@@ -138,29 +140,20 @@ export function ProjectsSection({ onSelectProject }: ProjectsSectionProps) {
         const isPaused = Date.now() < manualPauseUntilRef.current;
         const isDocumentVisible = document.visibilityState === "visible";
 
-        // Determine desired velocity:
-        // - If reduced motion, paused, dragging, or nothing to move => 0
-        // - If cursor inside => use cursor target velocity
-        // - Else => gentle autoplay using autoplaySpeedRef and autoDirectionRef
-        let desiredVelocity = 0;
-        if (
-          !canMove ||
-          isPaused ||
-          reducedMotionRef.current ||
-          draggingRef.current ||
-          !isDocumentVisible
-        ) {
-          desiredVelocity = 0;
-        } else if (cursorInsideRef.current) {
-          desiredVelocity = targetVelocityRef.current;
-        } else {
-          desiredVelocity = autoplaySpeedRef.current * autoDirectionRef.current;
-        }
+        const desiredVelocity =
+          canMove &&
+          !isPaused &&
+          !reducedMotionRef.current &&
+          !draggingRef.current &&
+          isDocumentVisible &&
+          cursorInsideRef.current
+            ? targetVelocityRef.current
+            : 0;
 
         const smoothing = 1 - Math.exp(-10 * dt); // smooth accel/decel
         currentVelocityRef.current += (desiredVelocity - currentVelocityRef.current) * smoothing;
 
-        if (Math.abs(currentVelocityRef.current) < 0.05) {
+        if (Math.abs(currentVelocityRef.current) < 0.5) {
           currentVelocityRef.current = 0;
         }
 
@@ -174,25 +167,29 @@ export function ProjectsSection({ onSelectProject }: ProjectsSectionProps) {
             (clamped <= 0.5 && currentVelocityRef.current < 0) ||
             (clamped >= maxScrollLeft - 0.5 && currentVelocityRef.current > 0)
           ) {
-            // If autoplay (not cursor-controlled) then reverse direction smoothly
-            if (!cursorInsideRef.current && Math.abs(currentVelocityRef.current) > 0.5) {
-              autoDirectionRef.current *= -1;
-              // gently nudge velocity toward the new direction
-              currentVelocityRef.current = autoDirectionRef.current * Math.abs(currentVelocityRef.current) * 0.45;
-            } else {
-              currentVelocityRef.current *= 0.35;
-            }
+            targetVelocityRef.current = 0;
+            currentVelocityRef.current = 0;
           }
         }
       }
 
+      if (Math.abs(currentVelocityRef.current) > 0 || targetVelocityRef.current !== 0) {
+        rafRef.current = requestAnimationFrame(stepLoop);
+      } else {
+        rafRef.current = null;
+        lastFrameTimeRef.current = null;
+      }
+    };
+
+    startScrollLoopRef.current = () => {
+      if (rafRef.current !== null || reducedMotionRef.current) return;
+      lastFrameTimeRef.current = null;
       rafRef.current = requestAnimationFrame(stepLoop);
     };
 
-    rafRef.current = requestAnimationFrame(stepLoop);
-
     return () => {
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      startScrollLoopRef.current = null;
       lastFrameTimeRef.current = null;
       media.removeEventListener("change", setReducedMotion);
     };

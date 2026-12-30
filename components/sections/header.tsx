@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useMotionValue } from "framer-motion";
 import { Menu, X } from "lucide-react";
 import { navLinks } from "@/data/site";
 import { useSmoothScroll } from "@/components/ui/smooth-scroll-provider";
@@ -15,7 +15,7 @@ type HeaderProps = {
 export function Header({ activeSection, onNavClick }: HeaderProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [navbarSolid, setNavbarSolid] = useState(false);
-  const [navProgress, setNavProgress] = useState(0);
+  const navProgress = useMotionValue(0);
   const { scrollTo, lenis } = useSmoothScroll();
   const menuToggleRef = useRef<HTMLButtonElement | null>(null);
   const mobileMenuRef = useRef<HTMLElement | null>(null);
@@ -27,7 +27,7 @@ export function Header({ activeSection, onNavClick }: HeaderProps) {
     const updateProgress = () => {
       const max = document.documentElement.scrollHeight - window.innerHeight;
       const pct = max > 0 ? Math.min(100, (window.scrollY / max) * 100) : 0;
-      setNavProgress(pct);
+      navProgress.set(pct);
     };
 
     updateProgress();
@@ -41,7 +41,7 @@ export function Header({ activeSection, onNavClick }: HeaderProps) {
         }
         const max = document.documentElement.scrollHeight - window.innerHeight;
         const pct = max > 0 ? Math.min(100, (lenis.scroll / max) * 100) : 0;
-        setNavProgress(pct);
+        navProgress.set(pct);
       };
 
       const unsubscribe = lenis.on("scroll", updateNavbar);
@@ -61,7 +61,7 @@ export function Header({ activeSection, onNavClick }: HeaderProps) {
 
     window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
-  }, [lenis]);
+  }, [lenis, navProgress]);
 
   const handleNavClick = (id: string) => {
     setMobileMenuOpen(false);
@@ -132,7 +132,7 @@ export function Header({ activeSection, onNavClick }: HeaderProps) {
         className={cn(
           "fixed inset-x-0 top-0 z-[100] transition-all duration-500 transform-gpu",
           navbarSolid
-            ? "border-b border-white/[0.08] bg-[#07070d]/75 backdrop-blur-2xl backdrop-saturate-[180%] shadow-[0_8px_32px_-12px_rgba(0,0,0,0.6)]"
+            ? "border-b border-white/[0.08] bg-[#07070d]/80 backdrop-blur-lg backdrop-saturate-[150%] shadow-[0_8px_32px_-12px_rgba(0,0,0,0.6)]"
             : "bg-transparent",
         )}
         initial={{ opacity: 0, y: -100 }}
@@ -142,8 +142,7 @@ export function Header({ activeSection, onNavClick }: HeaderProps) {
         <div className="absolute bottom-0 left-0 right-0 h-[2px] bg-white/[0.04]">
           <motion.div
             className="h-full accent-gradient-animated"
-            style={{ width: `${navProgress}%` }}
-            transition={{ duration: 0.1, ease: "linear" }}
+            style={{ scaleX: navProgress, transformOrigin: "left" }}
           />
         </div>
 

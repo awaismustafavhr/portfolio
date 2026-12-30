@@ -30,41 +30,42 @@ export function SmoothScrollProvider({ children }: { children: React.ReactNode }
 
   useEffect(() => {
     const mediaQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
-    prefersReducedMotionRef.current = mediaQuery.matches;
+    let activeInstance: Lenis | null = null;
 
-    const handleMotionPreference = (event: MediaQueryListEvent) => {
-      prefersReducedMotionRef.current = event.matches;
+    const syncMotionPreference = (prefersReducedMotion: boolean) => {
+      prefersReducedMotionRef.current = prefersReducedMotion;
+      activeInstance?.destroy();
+      activeInstance = null;
+      lenisRef.current = null;
+
+      if (!prefersReducedMotion) {
+        activeInstance = new Lenis({
+          autoRaf: true,
+          // Keep wheel input frame-based; a duration-based wheel animation feels delayed.
+          lerp: 0.09,
+          orientation: "vertical",
+          gestureOrientation: "vertical",
+          smoothWheel: true,
+          wheelMultiplier: 0.9,
+          touchMultiplier: 2,
+          infinite: false,
+          autoResize: true,
+        });
+        lenisRef.current = activeInstance;
+      }
+
+      setLenis(activeInstance);
     };
 
+    syncMotionPreference(mediaQuery.matches);
+    const handleMotionPreference = (event: MediaQueryListEvent) => {
+      syncMotionPreference(event.matches);
+    };
     mediaQuery.addEventListener("change", handleMotionPreference);
 
-    if (prefersReducedMotionRef.current) {
-      return () => mediaQuery.removeEventListener("change", handleMotionPreference);
-    }
-
-    // High-performance Lenis smooth scroll setup
-    // duration 0.85 keeps it smooth without feeling slow
-    // wheelMultiplier 1.1 = near-native scroll speed on fast wheels
-    const lenisInstance = new Lenis({
-      autoRaf: true,
-      duration: 0.85,
-      easing: (t: number) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-      orientation: "vertical",
-      gestureOrientation: "vertical",
-      smoothWheel: true,
-      wheelMultiplier: 1.1,
-      touchMultiplier: 2.0,
-      infinite: false,
-      autoResize: true,
-    });
-
-    lenisRef.current = lenisInstance;
-    setLenis(lenisInstance);
-
     return () => {
-      lenisInstance.destroy();
+      activeInstance?.destroy();
       lenisRef.current = null;
-      setLenis(null);
       mediaQuery.removeEventListener("change", handleMotionPreference);
     };
   }, []);
@@ -82,7 +83,8 @@ export function SmoothScrollProvider({ children }: { children: React.ReactNode }
       const activeLenis = lenisRef.current || lenis;
       if (activeLenis) {
         activeLenis.scrollTo(target, {
-          duration: 0.85,
+          duration: 0.7,
+          easing: (t) => 1 - Math.pow(1 - t, 3),
           ...options,
           immediate: prefersReducedMotionRef.current || options?.immediate,
         });

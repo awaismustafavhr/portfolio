@@ -27,12 +27,13 @@ export function PortfolioPage() {
       let minDistance = Infinity;
 
       // Focus point: 30% down the viewport
-      const focusPoint = window.scrollY + window.innerHeight * 0.3;
+      const focusPoint = window.innerHeight * 0.3;
 
       let foundContaining = false;
       sections.forEach((section) => {
-        const sectionTop = section.offsetTop;
-        const sectionBottom = sectionTop + section.offsetHeight;
+        const bounds = section.getBoundingClientRect();
+        const sectionTop = bounds.top;
+        const sectionBottom = bounds.bottom;
 
         if (focusPoint >= sectionTop && focusPoint <= sectionBottom) {
           currentSection = section.id;
@@ -42,8 +43,9 @@ export function PortfolioPage() {
 
       if (!foundContaining) {
         sections.forEach((section) => {
-          const sectionTop = section.offsetTop;
-          const sectionBottom = sectionTop + section.offsetHeight;
+          const bounds = section.getBoundingClientRect();
+          const sectionTop = bounds.top;
+          const sectionBottom = bounds.bottom;
           const distance = Math.min(
             Math.abs(focusPoint - sectionTop),
             Math.abs(focusPoint - sectionBottom)
@@ -56,8 +58,8 @@ export function PortfolioPage() {
       }
 
       // Bottom-of-page edge case — last nav item is "contact"
-      if (window.innerHeight + Math.round(window.scrollY) >= document.body.offsetHeight - 50) {
-        currentSection = "contact";
+      if (window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 50) {
+        currentSection = sections[sections.length - 1]?.id ?? currentSection;
       }
 
       if (currentSection && currentSection !== activeSectionRef.current) {
@@ -67,7 +69,17 @@ export function PortfolioPage() {
     };
 
     let ticking = false;
+    let scrollEndTimeout: number | null = null;
     const scrollListener = () => {
+      document.body.classList.add("is-scrolling");
+      if (scrollEndTimeout !== null) {
+        window.clearTimeout(scrollEndTimeout);
+      }
+      scrollEndTimeout = window.setTimeout(() => {
+        document.body.classList.remove("is-scrolling");
+        scrollEndTimeout = null;
+      }, 180);
+
       if (!ticking) {
         ticking = true;
         window.requestAnimationFrame(() => {
@@ -80,7 +92,13 @@ export function PortfolioPage() {
     window.addEventListener("scroll", scrollListener, { passive: true });
     handleScroll();
 
-    return () => window.removeEventListener("scroll", scrollListener);
+    return () => {
+      window.removeEventListener("scroll", scrollListener);
+      if (scrollEndTimeout !== null) {
+        window.clearTimeout(scrollEndTimeout);
+      }
+      document.body.classList.remove("is-scrolling");
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
